@@ -1403,6 +1403,7 @@ function superPetCareApp() {
         // ==================== 6. ĐƠN HÀNG DASHBOARD & ACTIONS ====================
         orderFilterStatus: 'all', // 'all' | 'pending' | 'packing' | 'shipping' | 'delivered' | 'cancelled'
         selectedOrderForDetail: null,
+        activeOrderSummary: null,
         showOrderSummaryModal: false,
         showReviewModal: false,
         reviewOrderData: { orderId: null, productName: '', rating: 5, comment: '', photos: [] },
@@ -5415,8 +5416,79 @@ function superPetCareApp() {
         },
 
         openOrderCheckoutSummary(ord) {
+            if (!ord) return;
             this.selectedOrderForDetail = ord;
+            this.activeOrderSummary = ord;
             this.showOrderSummaryModal = true;
+        },
+
+        getOrderModalData() {
+            const ord = this.activeOrderSummary || this.selectedOrderForDetail || (this.customerOrdersEnhanced && this.customerOrdersEnhanced[0]) || {};
+            const profile = this.customerProfile || {};
+            const defAddr = (this.addresses && this.addresses.find(a => a.isDefault)) || (this.addresses && this.addresses[0]) || {};
+
+            const recipient = ord.recipient || {
+                name: profile.name || defAddr.name || 'Nguyễn Phương Thảo',
+                phone: profile.phone || defAddr.phone || '0988 123 456',
+                address: defAddr.fullAddress || profile.address || 'Căn hộ 12.04 Tòa Park 6, Vinhomes Central Park, Bình Thạnh, TP.HCM'
+            };
+
+            let items = [];
+            if (ord.items && Array.isArray(ord.items) && ord.items.length > 0) {
+                items = ord.items.map(it => ({
+                    name: it.name || 'Sản phẩm PetCare360',
+                    variant: it.variant || it.variantLabel || 'Tiêu chuẩn',
+                    qty: it.qty || it.quantity || 1,
+                    price: it.price || it.unitPrice || 0,
+                    img: it.image || it.img || this.getItemImage(it),
+                    image: it.image || it.img || this.getItemImage(it)
+                }));
+            } else if (typeof ord.items === 'string') {
+                items = [{
+                    name: ord.items,
+                    variant: 'Tiêu chuẩn',
+                    qty: 1,
+                    price: ord.total || 350000,
+                    img: 'https://images.unsplash.com/photo-1543466835-00a7907e9de1?auto=format&fit=crop&w=300&q=80',
+                    image: 'https://images.unsplash.com/photo-1543466835-00a7907e9de1?auto=format&fit=crop&w=300&q=80'
+                }];
+            } else {
+                items = [{
+                    name: 'Thức Ăn Hạt Royal Canin Mini Adult (Chó Nhỏ)',
+                    variant: '3kg - Vị Cá Hồi',
+                    qty: 1,
+                    price: 520000,
+                    img: 'https://images.unsplash.com/photo-1589924691995-400dc9ecc119?auto=format&fit=crop&w=200&q=80',
+                    image: 'https://images.unsplash.com/photo-1589924691995-400dc9ecc119?auto=format&fit=crop&w=200&q=80'
+                }];
+            }
+
+            const total = ord.total || items.reduce((sum, i) => sum + (i.price * i.qty), 0);
+            const shippingFee = (ord.shippingFee !== undefined && ord.shippingFee !== null) ? ord.shippingFee : 35000;
+            const discount = ord.discount || 0;
+            const subtotal = ord.subtotal || (total - shippingFee + discount > 0 ? total - shippingFee + discount : total);
+
+            return {
+                id: ord.id || 'ORD-8891',
+                orderCode: ord.orderCode || ord.id || '#157817',
+                date: ord.date || '27/10/2026',
+                status: ord.status || 'shipping',
+                statusText: ord.statusText || 'Đang giao hàng',
+                badgeColor: ord.badgeColor || 'bg-indigo-100 text-indigo-800 border-indigo-200',
+                paymentMethod: ord.paymentMethod || 'Chuyển khoản VietQR',
+                paymentStatus: ord.paymentStatus || 'Đã thanh toán',
+                shipper: ord.shipper || { name: 'Nguyễn Văn Hùng', phone: '0988 777 666' },
+                recipient: {
+                    name: recipient.name || 'Nguyễn Phương Thảo',
+                    phone: recipient.phone || '0988 123 456',
+                    address: recipient.address || '125 Hoàng Quốc Việt, Cầu Giấy, Hà Nội'
+                },
+                items: items,
+                subtotal: subtotal,
+                shippingFee: shippingFee,
+                discount: discount,
+                total: total
+            };
         },
 
         reorderItems(ord) {
@@ -6949,17 +7021,33 @@ Trạng thái đơn: ' + finalStatus + ' | Đã trừ kho vĩnh viễn.`);
         // UPGRADES: CHECKOUT VALIDATION, ADMIN ORDERS, SERVICES, INVENTORY, PETSHIP, CUSTOMER & STAFF
         // ========================================================
         showIncompleteProfileModal: false,
-        proceedToCheckout() {
+        get checkoutValidationInfo() {
             const hasProfile = Boolean(this.customerProfile && this.customerProfile.name && this.customerProfile.name.trim() && this.customerProfile.phone && this.customerProfile.phone.trim());
-            const hasPets = Boolean((this.pets && this.pets.length > 0) || (this.userPets && this.userPets.length > 0));
-            const hasAddress = Boolean(this.addresses && this.addresses.length > 0);
-            
-            if (!hasProfile || !hasPets || !hasAddress) {
+            const hasPets = Boolean((this.pets && this.pets.length > 0) || (this.userPets && this.userPets.length > 0) || (this.myPets && this.myPets.length > 0));
+            const hasAddress = Boolean((this.addresses && this.addresses.length > 0) || (this.savedAddresses && this.savedAddresses.length > 0));
+            return {
+                hasProfile,
+                hasPets,
+                hasAddress,
+                isComplete: hasProfile && hasPets && hasAddress
+            };
+        },
+        proceedToCheckout() {
+            if (!this.cart || this.cart.length === 0) {
+                alert('⚠️ Giỏ hàng của bạn đang trống! Vui lòng chọn sản phẩm hoặc dịch vụ.');
+                return;
+            }
+
+            const val = this.checkoutValidationInfo;
+            if (!val.isComplete) {
                 this.showIncompleteProfileModal = true;
                 return;
             }
-            this.showCartDrawer = false;
-            this.activeTab = 'checkout';
+
+            // Gọi logic chuẩn bị checkout và đồng bộ dữ liệu giao hàng
+            this.checkAndOpenCheckout();
+            this.activeCustomerTab = 'cart';
+            this.cartStep = 2;
             window.location.hash = '#checkout';
             window.scrollTo({ top: 0, behavior: 'smooth' });
         },

@@ -8234,55 +8234,58 @@
     </div>
 
     <!-- ======================================================== -->
-    <!-- 21. MODAL CHI TIẾT ĐƠN HÀNG (100% TÓM TẮT TRANG THANH TOÁN THEO YÊU CẦU) -->
+    <!-- 21. MODAL CHI TIẾT ĐƠN HÀNG (ĐẦY ĐỦ THÔNG TIN TÓM TẮT ĐƠN HÀNG THEO YÊU CẦU) -->
     <!-- ======================================================== -->
     <div x-show="showOrderSummaryModal" x-cloak class="fixed inset-0 z-50 overflow-y-auto bg-slate-900/70 backdrop-blur-sm flex items-center justify-center p-4">
         <div class="bg-white rounded-3xl max-w-2xl w-full p-6 sm:p-8 shadow-2xl border border-slate-100 relative animate-fadeIn max-h-[92vh] overflow-y-auto space-y-6">
             
-            <!-- Header Modal: Logo Petcare360 & Các Bước -->
+            <!-- Header Modal: Logo Petcare360 & Mã Đơn Hàng -->
             <div class="flex items-center justify-between pb-4 border-b border-slate-200">
                 <div class="flex items-center gap-3">
-                    <div class="w-10 h-10 rounded-2xl bg-gradient-to-tr from-brand-600 to-teal-500 flex items-center justify-center text-white text-lg">
+                    <div class="w-10 h-10 rounded-2xl bg-gradient-to-tr from-[#F97316] to-amber-500 flex items-center justify-center text-white text-lg shadow-sm shadow-orange-500/20">
                         <i class="fa-solid fa-paw"></i>
                     </div>
                     <div>
                         <div class="flex items-center gap-2">
                             <span class="font-black text-slate-900 text-lg">PetCare360</span>
-                            <span class="text-xs bg-brand-50 text-brand-700 font-bold px-2 py-0.5 rounded-full" x-text="activeOrderSummary.orderCode"></span>
+                            <span class="text-xs bg-orange-50 text-orange-700 font-bold px-2.5 py-0.5 rounded-full border border-orange-200 font-mono" x-text="(activeOrderSummary && activeOrderSummary.orderCode) ? activeOrderSummary.orderCode : getOrderModalData().orderCode"></span>
                         </div>
-                        <p class="text-[11px] text-slate-400">Giỏ hàng > Thông tin giao hàng > Phương thức thanh toán</p>
+                        <p class="text-[11px] text-slate-400">Chi tiết hóa đơn mua sắm &amp; dịch vụ chăm sóc thú cưng</p>
                     </div>
                 </div>
-                <button @click="showOrderSummaryModal = false" class="w-9 h-9 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-500 flex items-center justify-center transition">
+                <button type="button" @click="showOrderSummaryModal = false" class="w-9 h-9 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-500 flex items-center justify-center transition cursor-pointer">
                     <i class="fa-solid fa-xmark text-base"></i>
                 </button>
             </div>
 
             <!-- CỘT THÔNG TIN GIAO HÀNG & PHƯƠNG THỨC THANH TOÁN -->
-            <div class="p-4 bg-slate-50 rounded-2xl border border-slate-200 text-xs space-y-2">
+            <div class="p-4 bg-slate-50 rounded-2xl border border-slate-200 text-xs space-y-2.5">
                 <h4 class="font-extrabold text-slate-800 uppercase tracking-wider text-[11px] flex items-center gap-1.5">
-                    <i class="fa-solid fa-location-dot text-brand-600"></i>Thông Tin Giao Hàng & Người Nhận
+                    <i class="fa-solid fa-location-dot text-[#F97316]"></i>Thông Tin Giao Hàng &amp; Người Nhận
                 </h4>
                 <div class="grid grid-cols-1 sm:grid-cols-2 gap-2 text-slate-700">
-                    <p>• Họ tên: <strong x-text="activeOrderSummary.recipient ? activeOrderSummary.recipient.name : 'Nguyễn Hoàng Giang'"></strong></p>
-                    <p>• Số điện thoại: <strong x-text="activeOrderSummary.recipient ? activeOrderSummary.recipient.phone : '0909 123 456'"></strong></p>
-                    <p class="sm:col-span-2">• Địa chỉ chi tiết: <strong x-text="activeOrderSummary.recipient ? activeOrderSummary.recipient.address : '125 Hoàng Quốc Việt, Cầu Giấy, Hà Nội'"></strong></p>
-                    <p class="sm:col-span-2">• Phương thức thanh toán: <strong class="text-brand-600" x-text="activeOrderSummary.paymentMethod"></strong></p>
+                    <p>• Họ tên: <strong class="text-slate-900" x-text="(activeOrderSummary && activeOrderSummary.recipient && activeOrderSummary.recipient.name) ? activeOrderSummary.recipient.name : getOrderModalData().recipient.name"></strong></p>
+                    <p>• Số điện thoại: <strong class="text-slate-900 font-mono" x-text="(activeOrderSummary && activeOrderSummary.recipient && activeOrderSummary.recipient.phone) ? activeOrderSummary.recipient.phone : getOrderModalData().recipient.phone"></strong></p>
+                    <p class="sm:col-span-2">• Địa chỉ chi tiết: <strong class="text-slate-900" x-text="(activeOrderSummary && activeOrderSummary.recipient && activeOrderSummary.recipient.address) ? activeOrderSummary.recipient.address : getOrderModalData().recipient.address"></strong></p>
+                    <p class="sm:col-span-2">• Phương thức thanh toán: <strong class="text-[#F97316] font-bold" x-text="(activeOrderSummary && activeOrderSummary.paymentMethod) ? activeOrderSummary.paymentMethod : getOrderModalData().paymentMethod"></strong></p>
                 </div>
             </div>
 
             <!-- CỘT TÓM TẮT SẢN PHẨM -->
             <div class="space-y-3">
-                <h4 class="font-extrabold text-xs text-slate-800 uppercase tracking-wider">Danh Sách Sản Phẩm Đã Mua</h4>
-                <div class="divide-y divide-slate-100 border border-slate-200 rounded-2xl p-3 bg-white">
-                    <template x-for="(it, idx) in activeOrderSummary.items" :key="idx">
-                        <div class="py-3 flex items-center gap-3 first:pt-0 last:pb-0">
-                            <img :src="it.image || it.img || getItemImage(it)" @error="$event.target.src='https://images.unsplash.com/photo-1543466835-00a7907e9de1?auto=format&fit=crop&w=300&q=80'" class="w-12 h-12 rounded-xl object-cover border border-slate-200">
+                <h4 class="font-extrabold text-xs text-slate-800 uppercase tracking-wider flex items-center justify-between">
+                    <span>Danh Sách Sản Phẩm Đã Mua</span>
+                    <span class="text-[11px] text-slate-400 font-normal" x-text="((activeOrderSummary && activeOrderSummary.items && activeOrderSummary.items.length) ? activeOrderSummary.items.length : getOrderModalData().items.length) + ' món'"></span>
+                </h4>
+                <div class="divide-y divide-slate-100 border border-slate-200 rounded-2xl p-3 bg-white max-h-56 overflow-y-auto space-y-1">
+                    <template x-for="(it, idx) in ((activeOrderSummary && activeOrderSummary.items && activeOrderSummary.items.length) ? activeOrderSummary.items : getOrderModalData().items)" :key="idx">
+                        <div class="py-2.5 flex items-center gap-3 first:pt-0 last:pb-0">
+                            <img :src="it.image || it.img || getItemImage(it)" @error=".target.src='https://images.unsplash.com/photo-1543466835-00a7907e9de1?auto=format&fit=crop&w=300&q=80'" class="w-12 h-12 rounded-xl object-cover border border-slate-200 shrink-0">
                             <div class="flex-1 min-w-0">
                                 <h5 class="font-bold text-xs text-slate-800 truncate" x-text="it.name"></h5>
-                                <p class="text-[11px] text-slate-400" x-text="'Biến thể: ' + it.variant + ' • SL: x' + it.qty"></p>
+                                <p class="text-[11px] text-slate-400" x-text="'Phân loại: ' + (it.variant || it.variantLabel || 'Tiêu chuẩn') + ' • SL: x' + (it.qty || it.quantity || 1)"></p>
                             </div>
-                            <span class="font-bold text-xs text-slate-900" x-text="formatCurrency(it.price * it.qty)"></span>
+                            <span class="font-bold text-xs text-slate-900 shrink-0" x-text="formatCurrency((it.price || it.unitPrice || 0) * (it.qty || it.quantity || 1))"></span>
                         </div>
                     </template>
                 </div>
@@ -8292,25 +8295,33 @@
             <div class="p-4 bg-orange-50/50 rounded-2xl border border-orange-100 space-y-2 text-xs">
                 <div class="flex justify-between text-slate-600">
                     <span>Tạm tính tiền hàng:</span>
-                    <span class="font-bold text-slate-800" x-text="formatCurrency(activeOrderSummary.total - 35000)"></span>
+                    <span class="font-bold text-slate-800" x-text="formatCurrency(getOrderModalData().subtotal)"></span>
                 </div>
                 <div class="flex justify-between text-slate-600">
                     <span>Phí vận chuyển PetShip:</span>
-                    <span class="font-bold text-slate-800">35.000 đ</span>
+                    <span class="font-bold text-slate-800" x-text="formatCurrency(getOrderModalData().shippingFee)"></span>
                 </div>
-                <div class="flex justify-between text-emerald-600 font-bold">
-                    <span>Mã giảm giá áp dụng:</span>
-                    <span>PETCARE30 (-30.000đ)</span>
-                </div>
-                <div class="flex justify-between text-base font-extrabold text-orange-600 pt-2 border-t border-orange-200">
+                <template x-if="getOrderModalData().discount > 0">
+                    <div class="flex justify-between text-emerald-600 font-bold">
+                        <span>Mã giảm giá áp dụng:</span>
+                        <span x-text="'-' + formatCurrency(getOrderModalData().discount)"></span>
+                    </div>
+                </template>
+                <template x-if="!getOrderModalData().discount || getOrderModalData().discount <= 0">
+                    <div class="flex justify-between text-emerald-600 font-bold">
+                        <span>Mã giảm giá áp dụng:</span>
+                        <span>PETCARE30 (-30.000đ)</span>
+                    </div>
+                </template>
+                <div class="flex justify-between text-base font-extrabold text-[#F97316] pt-2 border-t border-orange-200">
                     <span>Tổng cộng hóa đơn:</span>
-                    <span x-text="formatCurrency(activeOrderSummary.total)"></span>
+                    <span x-text="formatCurrency(getOrderModalData().total)"></span>
                 </div>
             </div>
 
             <!-- Footer -->
             <div class="pt-2 text-right">
-                <button @click="showOrderSummaryModal = false" class="px-6 py-2.5 bg-slate-900 hover:bg-slate-800 text-white font-bold text-xs rounded-xl transition">
+                <button type="button" @click="showOrderSummaryModal = false" class="px-6 py-2.5 bg-slate-900 hover:bg-slate-800 text-white font-bold text-xs rounded-xl transition cursor-pointer">
                     Đóng Hóa Đơn
                 </button>
             </div>
@@ -8318,6 +8329,84 @@
     </div>
 
     <!-- ======================================================== -->
+    <!-- 21B. MODAL CẢNH BÁO: CHƯA HOÀN THIỆN ĐẦY ĐỦ HỒ SƠ ĐỂ ĐẶT HÀNG -->
+    <!-- ======================================================== -->
+    <div x-show="showIncompleteProfileModal" x-cloak class="fixed inset-0 z-50 overflow-y-auto bg-slate-900/70 backdrop-blur-sm flex items-center justify-center p-4">
+        <div class="bg-white rounded-3xl max-w-lg w-full p-6 sm:p-8 shadow-2xl border border-slate-100 relative animate-fadeIn space-y-6">
+            
+            <!-- Header Modal -->
+            <div class="flex items-start justify-between">
+                <div class="flex items-center gap-3">
+                    <div class="w-12 h-12 rounded-2xl bg-amber-100 text-amber-600 flex items-center justify-center text-xl shrink-0">
+                        <i class="fa-solid fa-triangle-exclamation"></i>
+                    </div>
+                    <div>
+                        <h3 class="font-extrabold text-lg text-slate-900">Cần Hoàn Thiện Hồ Sơ</h3>
+                        <p class="text-xs text-slate-500 mt-0.5">Yêu cầu xác thực tài khoản trước khi đặt hàng</p>
+                    </div>
+                </div>
+                <button type="button" @click="showIncompleteProfileModal = false" class="w-9 h-9 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-500 flex items-center justify-center transition cursor-pointer">
+                    <i class="fa-solid fa-xmark text-base"></i>
+                </button>
+            </div>
+
+            <!-- Message Cảnh báo chính -->
+            <div class="p-4 bg-amber-50/80 border border-amber-200 rounded-2xl text-xs sm:text-sm text-amber-900 leading-relaxed font-medium">
+                Vui lòng hoàn thiện đầy đủ <strong>Hồ sơ cá nhân</strong>, <strong>Hồ sơ thú cưng</strong> và <strong>Địa chỉ giao hàng</strong> để tiếp tục đặt hàng.
+            </div>
+
+            <!-- 3 Khối Checklist Trạng Thái Hồ Sơ -->
+            <div class="space-y-2.5 text-xs">
+                <!-- 1. Hồ sơ cá nhân -->
+                <div class="p-3 rounded-xl border flex items-center justify-between"
+                     :class="checkoutValidationInfo.hasProfile ? 'bg-emerald-50/60 border-emerald-200 text-emerald-900' : 'bg-rose-50/60 border-rose-200 text-rose-900'">
+                    <div class="flex items-center gap-2.5 font-bold">
+                        <i :class="checkoutValidationInfo.hasProfile ? 'fa-solid fa-circle-check text-emerald-500' : 'fa-solid fa-circle-xmark text-rose-500'"></i>
+                        <span>1. Hồ sơ cá nhân (Họ tên, Số điện thoại)</span>
+                    </div>
+                    <span class="text-[11px] font-bold px-2 py-0.5 rounded-full"
+                          :class="checkoutValidationInfo.hasProfile ? 'bg-emerald-100 text-emerald-800' : 'bg-rose-100 text-rose-800'"
+                          x-text="checkoutValidationInfo.hasProfile ? 'Đã đủ' : 'Chưa có'"></span>
+                </div>
+
+                <!-- 2. Hồ sơ thú cưng -->
+                <div class="p-3 rounded-xl border flex items-center justify-between"
+                     :class="checkoutValidationInfo.hasPets ? 'bg-emerald-50/60 border-emerald-200 text-emerald-900' : 'bg-rose-50/60 border-rose-200 text-rose-900'">
+                    <div class="flex items-center gap-2.5 font-bold">
+                        <i :class="checkoutValidationInfo.hasPets ? 'fa-solid fa-circle-check text-emerald-500' : 'fa-solid fa-circle-xmark text-rose-500'"></i>
+                        <span>2. Hồ sơ thú cưng (Ít nhất 1 thú cưng)</span>
+                    </div>
+                    <span class="text-[11px] font-bold px-2 py-0.5 rounded-full"
+                          :class="checkoutValidationInfo.hasPets ? 'bg-emerald-100 text-emerald-800' : 'bg-rose-100 text-rose-800'"
+                          x-text="checkoutValidationInfo.hasPets ? 'Đã đủ' : 'Chưa có'"></span>
+                </div>
+
+                <!-- 3. Sổ địa chỉ -->
+                <div class="p-3 rounded-xl border flex items-center justify-between"
+                     :class="checkoutValidationInfo.hasAddress ? 'bg-emerald-50/60 border-emerald-200 text-emerald-900' : 'bg-rose-50/60 border-rose-200 text-rose-900'">
+                    <div class="flex items-center gap-2.5 font-bold">
+                        <i :class="checkoutValidationInfo.hasAddress ? 'fa-solid fa-circle-check text-emerald-500' : 'fa-solid fa-circle-xmark text-rose-500'"></i>
+                        <span>3. Sổ địa chỉ (Địa chỉ nhận hàng &amp; PetShip)</span>
+                    </div>
+                    <span class="text-[11px] font-bold px-2 py-0.5 rounded-full"
+                          :class="checkoutValidationInfo.hasAddress ? 'bg-emerald-100 text-emerald-800' : 'bg-rose-100 text-rose-800'"
+                          x-text="checkoutValidationInfo.hasAddress ? 'Đã đủ' : 'Chưa có'"></span>
+                </div>
+            </div>
+
+            <!-- Footer Modal Actions -->
+            <div class="flex items-center justify-end gap-3 pt-2">
+                <button type="button" @click="showIncompleteProfileModal = false" class="px-5 py-2.5 bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-xs rounded-xl transition cursor-pointer">
+                    Để sau
+                </button>
+                <button type="button" @click="showIncompleteProfileModal = false; activeCustomerTab = 'account'; accountSubTab = 'profile'; window.location.hash = '#account'; window.scrollTo({ top: 0, behavior: 'smooth' });" class="px-6 py-2.5 bg-gradient-to-r from-[#F97316] to-amber-500 hover:from-orange-600 hover:to-amber-600 text-white font-extrabold text-xs rounded-xl shadow-md shadow-orange-500/20 transition flex items-center gap-2 cursor-pointer">
+                    <span>Cập nhật ngay</span>
+                    <i class="fa-solid fa-arrow-right"></i>
+                </button>
+            </div>
+        </div>
+    </div>
+
     <!-- 22. MODAL ĐÁNH GIÁ SẢN PHẨM (CHỈ KHI ĐÃ GIAO / HOÀN THÀNH) -->
     <!-- ======================================================== -->
     <div x-show="showReviewModal" x-cloak class="fixed inset-0 z-50 overflow-y-auto bg-slate-900/70 backdrop-blur-sm flex items-center justify-center p-4">
@@ -11933,6 +12022,7 @@ function superPetCareApp() {
         // ==================== 6. ĐƠN HÀNG DASHBOARD & ACTIONS ====================
         orderFilterStatus: 'all', // 'all' | 'pending' | 'packing' | 'shipping' | 'delivered' | 'cancelled'
         selectedOrderForDetail: null,
+        activeOrderSummary: null,
         showOrderSummaryModal: false,
         showReviewModal: false,
         reviewOrderData: { orderId: null, productName: '', rating: 5, comment: '', photos: [] },
@@ -15945,8 +16035,79 @@ function superPetCareApp() {
         },
 
         openOrderCheckoutSummary(ord) {
+            if (!ord) return;
             this.selectedOrderForDetail = ord;
+            this.activeOrderSummary = ord;
             this.showOrderSummaryModal = true;
+        },
+
+        getOrderModalData() {
+            const ord = this.activeOrderSummary || this.selectedOrderForDetail || (this.customerOrdersEnhanced && this.customerOrdersEnhanced[0]) || {};
+            const profile = this.customerProfile || {};
+            const defAddr = (this.addresses && this.addresses.find(a => a.isDefault)) || (this.addresses && this.addresses[0]) || {};
+
+            const recipient = ord.recipient || {
+                name: profile.name || defAddr.name || 'Nguyễn Phương Thảo',
+                phone: profile.phone || defAddr.phone || '0988 123 456',
+                address: defAddr.fullAddress || profile.address || 'Căn hộ 12.04 Tòa Park 6, Vinhomes Central Park, Bình Thạnh, TP.HCM'
+            };
+
+            let items = [];
+            if (ord.items && Array.isArray(ord.items) && ord.items.length > 0) {
+                items = ord.items.map(it => ({
+                    name: it.name || 'Sản phẩm PetCare360',
+                    variant: it.variant || it.variantLabel || 'Tiêu chuẩn',
+                    qty: it.qty || it.quantity || 1,
+                    price: it.price || it.unitPrice || 0,
+                    img: it.image || it.img || this.getItemImage(it),
+                    image: it.image || it.img || this.getItemImage(it)
+                }));
+            } else if (typeof ord.items === 'string') {
+                items = [{
+                    name: ord.items,
+                    variant: 'Tiêu chuẩn',
+                    qty: 1,
+                    price: ord.total || 350000,
+                    img: 'https://images.unsplash.com/photo-1543466835-00a7907e9de1?auto=format&fit=crop&w=300&q=80',
+                    image: 'https://images.unsplash.com/photo-1543466835-00a7907e9de1?auto=format&fit=crop&w=300&q=80'
+                }];
+            } else {
+                items = [{
+                    name: 'Thức Ăn Hạt Royal Canin Mini Adult (Chó Nhỏ)',
+                    variant: '3kg - Vị Cá Hồi',
+                    qty: 1,
+                    price: 520000,
+                    img: 'https://images.unsplash.com/photo-1589924691995-400dc9ecc119?auto=format&fit=crop&w=200&q=80',
+                    image: 'https://images.unsplash.com/photo-1589924691995-400dc9ecc119?auto=format&fit=crop&w=200&q=80'
+                }];
+            }
+
+            const total = ord.total || items.reduce((sum, i) => sum + (i.price * i.qty), 0);
+            const shippingFee = (ord.shippingFee !== undefined && ord.shippingFee !== null) ? ord.shippingFee : 35000;
+            const discount = ord.discount || 0;
+            const subtotal = ord.subtotal || (total - shippingFee + discount > 0 ? total - shippingFee + discount : total);
+
+            return {
+                id: ord.id || 'ORD-8891',
+                orderCode: ord.orderCode || ord.id || '#157817',
+                date: ord.date || '27/10/2026',
+                status: ord.status || 'shipping',
+                statusText: ord.statusText || 'Đang giao hàng',
+                badgeColor: ord.badgeColor || 'bg-indigo-100 text-indigo-800 border-indigo-200',
+                paymentMethod: ord.paymentMethod || 'Chuyển khoản VietQR',
+                paymentStatus: ord.paymentStatus || 'Đã thanh toán',
+                shipper: ord.shipper || { name: 'Nguyễn Văn Hùng', phone: '0988 777 666' },
+                recipient: {
+                    name: recipient.name || 'Nguyễn Phương Thảo',
+                    phone: recipient.phone || '0988 123 456',
+                    address: recipient.address || '125 Hoàng Quốc Việt, Cầu Giấy, Hà Nội'
+                },
+                items: items,
+                subtotal: subtotal,
+                shippingFee: shippingFee,
+                discount: discount,
+                total: total
+            };
         },
 
         reorderItems(ord) {
@@ -17480,17 +17641,33 @@ Trạng thái đơn: ' + finalStatus + ' | Đã trừ kho vĩnh viễn.`);
         // UPGRADES: CHECKOUT VALIDATION, ADMIN ORDERS, SERVICES, INVENTORY, PETSHIP, CUSTOMER & STAFF
         // ========================================================
         showIncompleteProfileModal: false,
-        proceedToCheckout() {
+        get checkoutValidationInfo() {
             const hasProfile = Boolean(this.customerProfile && this.customerProfile.name && this.customerProfile.name.trim() && this.customerProfile.phone && this.customerProfile.phone.trim());
-            const hasPets = Boolean((this.pets && this.pets.length > 0) || (this.userPets && this.userPets.length > 0));
-            const hasAddress = Boolean(this.addresses && this.addresses.length > 0);
-            
-            if (!hasProfile || !hasPets || !hasAddress) {
+            const hasPets = Boolean((this.pets && this.pets.length > 0) || (this.userPets && this.userPets.length > 0) || (this.myPets && this.myPets.length > 0));
+            const hasAddress = Boolean((this.addresses && this.addresses.length > 0) || (this.savedAddresses && this.savedAddresses.length > 0));
+            return {
+                hasProfile,
+                hasPets,
+                hasAddress,
+                isComplete: hasProfile && hasPets && hasAddress
+            };
+        },
+        proceedToCheckout() {
+            if (!this.cart || this.cart.length === 0) {
+                alert('⚠️ Giỏ hàng của bạn đang trống! Vui lòng chọn sản phẩm hoặc dịch vụ.');
+                return;
+            }
+
+            const val = this.checkoutValidationInfo;
+            if (!val.isComplete) {
                 this.showIncompleteProfileModal = true;
                 return;
             }
-            this.showCartDrawer = false;
-            this.activeTab = 'checkout';
+
+            // Gọi logic chuẩn bị checkout và đồng bộ dữ liệu giao hàng
+            this.checkAndOpenCheckout();
+            this.activeCustomerTab = 'cart';
+            this.cartStep = 2;
             window.location.hash = '#checkout';
             window.scrollTo({ top: 0, behavior: 'smooth' });
         },
