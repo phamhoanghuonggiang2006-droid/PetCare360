@@ -132,6 +132,9 @@ function superPetCareApp() {
                     it.img = validImg;
                 });
             }
+            if (this.hrAgent && typeof this.hrAgent.init === 'function') {
+                this.hrAgent.init();
+            }
         },
 
         // Trạng thái xác thực & Điều hướng
@@ -7403,6 +7406,2201 @@ Trạng thái đơn: ' + finalStatus + ' | Đã trừ kho vĩnh viễn.`);
         scrollToUrgentTasks() {
             const el = document.getElementById('urgent-tasks-section');
             if (el) el.scrollIntoView({ behavior: 'smooth' });
+        },
+
+        // ===================================================================
+        // MODULE ĐỘC LẬP hrAgent: { ... }
+        // Dán nguyên khối vào bên trong superPetCareApp() ở file part5_js.py
+        // ===================================================================
+        hrAgent: {
+          // 1. Navigation & UI State
+          activeTab: 'recruitment',
+          toasts: [],
+          liveClockTime: '',
+          liveClockDate: '',
+
+          // 2. Gemini Brain & Dynamic Model Scanner State (Để trống apiKey khi đẩy GitHub)
+          apiKey: '',
+          showApiKey: false,
+          isScanningModels: false,
+          selectedModel: 'gemini-3.5-flash-lite',
+          availableModels: [
+            { id: 'gemini-3.5-flash-lite', label: 'gemini-3.5-flash-lite (Khuyên dùng)' },
+            { id: 'gemini-3.5-flash', label: 'gemini-3.5-flash' },
+            { id: 'gemini-3.1-flash', label: 'gemini-3.1-flash' },
+            { id: 'gemini-3.1-pro', label: 'gemini-3.1-pro' },
+            { id: 'gemini-2.5-pro', label: 'gemini-2.5-pro' }
+          ],
+
+          // 3. Function 1: Agent 1 (Ms. Rosy HR Admin)
+          rosyInput: '',
+          isRosyTyping: false,
+          rosyMessages: [
+            {
+              role: 'assistant',
+              time: 'Hôm nay',
+              text: 'Xin chào! Tôi là Ms. Rosy - Trợ lý Trưởng phòng Hành chính Nhân sự của PetCare360 (88 Nguyễn Thị Minh Khai, Q.1).\\nTôi có thể hỗ trợ bạn:\\n1. Tính chi phí tuyển dụng (Phổ thông 2-5tr, Senior 5-7tr, Mid-Manager 20-30tr, Top-Manager 3-6 tháng lương) tách bạch với quỹ lương vận hành (bình quân 7.000.000đ/người/tháng).\\n2. Tư vấn nhân sự cho Spa, Grooming, Pet Hotel 40 phòng & PetShip.\\n3. Cùng Ms. Lucy họp đánh giá và chấm điểm CV ứng viên.'
+            }
+          ],
+
+          // 4. Function 2: Agent 2 (Ms. Lucy CV Scanner)
+          cvFileName: 'CV_TranThiMyDuyen_Groomer.pdf (Mẫu sẵn)',
+          isParsingCv: false,
+          isAnalyzingCv: false,
+          showRawCv: false,
+          cvRawText:
+            'HỌ VÀ TÊN: Trần Thị Mỹ Duyên | Năm sinh: 1998 | SĐT: 0908.458.789 | Địa chỉ: Phường Đa Kao, Quận 1, TP.HCM (cách 88 Nguyễn Thị Minh Khai 1.2km).\\n' +
+            'VỊ TRÍ ỨNG TUYỂN: Senior Groomer (Spa & Cắt tỉa tạo kiểu).\\n' +
+            'HỌC VẤN: Tốt nghiệp Cao đẳng Kinh tế Đối ngoại; Chứng chỉ Grooming Level B tại Học viện Pet Art.\\n' +
+            'KINH NGHIỆM: 4 năm liên tục (2022 - 2026) làm Senior Groomer tại Happy Pet Spa Q.3. Gắn bó ổn định, tìm kiếm công việc thu nhập chính lâu dài và cơ hội nâng cao tay nghề.\\n' +
+            'KỸ NĂNG: Thành thạo tắm sấy Spa, cắt tỉa tạo kiểu Poodle/Corgi/Phốc sóc, kiên nhẫn trấn an thú cưng nhát nước, tư vấn bán chéo gói dưỡng lông.',
+          cvStructured: {
+            info: '- Họ tên: Trần Thị Mỹ Duyên (1998)\\n- SĐT: 0908.458.789 | Quận 1 (cách cơ sở 1.2km)\\n- Vị trí: Senior Groomer',
+            education: '- Cao đẳng Kinh tế Đối ngoại\\n- Chứng chỉ Grooming Level B (Học viện Pet Art)',
+            experience: '- 4 năm liên tục (2022-2026) làm Senior Groomer tại Happy Pet Spa Q.3. Gắn bó ổn định, tìm kiếm thu nhập chính & thăng tiến nghề nghiệp.',
+            skills: '- Cắt tỉa tạo kiểu Poodle/Corgi, tắm sấy chuẩn Spa\\n- Kiên nhẫn trấn an thú cưng nhát nước, tư vấn bán chéo tốt'
+          },
+
+          // 5. Phòng họp AI Agents (Giới hạn tối đa 5 lượt)
+          meetingMaxTurns: 5,
+          meetingCurrentTurn: 0,
+          isMeetingRunning: false,
+          meetingTurns: [],
+          meetingFinalSummary: null,
+
+          // 6. Modal Xếp lịch phỏng vấn
+          showInterviewModal: false,
+          interviewForm: {
+            candidateName: 'Trần Thị Mỹ Duyên',
+            position: 'Senior Groomer',
+            datetime: '',
+            departmentLead: 'Anh Nguyễn Hoàng Nam (Trưởng nhóm Grooming)',
+            messagePreview: ''
+          },
+
+          // 7. Function 3: 8 Nhân sự mẫu PetCare360 (Quỹ lương cơ bản = 56tr/tháng = 672tr/năm)
+          recruitmentReserveBudget: 25000000,
+          employees: [
+            {
+              id: 1,
+              name: 'Trần Minh Quân',
+              avatar: 'MQ',
+              role: 'CEO kiêm Quản lý Vận hành',
+              baseSalary: 12000000,
+              workDays: 26,
+              standardDays: 26,
+              checkedInToday: true,
+              shifts: ['Sáng', 'Chiều'],
+              days: ['T2', 'T3', 'T4', 'T5', 'T6', 'T7'],
+              kpiGroup: 'service',
+              kpiCsat: 4.9,
+              kpiCompletedTasks: 120,
+              kpiOrders: 0,
+              kpiCrossSellMillion: 0,
+              kpiScore: 98
+            },
+            {
+              id: 2,
+              name: 'Lê Ngọc Ánh',
+              avatar: 'NA',
+              role: 'Marketing & CSKH',
+              baseSalary: 7000000,
+              workDays: 25,
+              standardDays: 26,
+              checkedInToday: true,
+              shifts: ['Sáng', 'Chiều'],
+              days: ['T2', 'T3', 'T4', 'T5', 'T6', 'T7'],
+              kpiGroup: 'sales',
+              kpiOrders: 145,
+              kpiCrossSellMillion: 18.5,
+              kpiCsat: 4.8,
+              kpiCompletedTasks: 0,
+              kpiScore: 95
+            },
+            {
+              id: 3,
+              name: 'Nguyễn Hoàng Nam',
+              avatar: 'HN',
+              role: 'Trưởng nhóm Grooming & Spa',
+              baseSalary: 8000000,
+              workDays: 26,
+              standardDays: 26,
+              checkedInToday: true,
+              shifts: ['Sáng', 'Chiều'],
+              days: ['T2', 'T3', 'T4', 'T6', 'T7', 'CN'],
+              kpiGroup: 'service',
+              kpiCsat: 4.9,
+              kpiCompletedTasks: 110,
+              kpiOrders: 0,
+              kpiCrossSellMillion: 0,
+              kpiScore: 96
+            },
+            {
+              id: 4,
+              name: 'Phạm Thảo Vy',
+              avatar: 'TV',
+              role: 'Chuyên viên Grooming & Spa',
+              baseSalary: 6500000,
+              workDays: 24,
+              standardDays: 26,
+              checkedInToday: true,
+              shifts: ['Chiều', 'Tối'],
+              days: ['T3', 'T4', 'T5', 'T6', 'T7', 'CN'],
+              kpiGroup: 'service',
+              kpiCsat: 4.7,
+              kpiCompletedTasks: 95,
+              kpiOrders: 0,
+              kpiCrossSellMillion: 0,
+              kpiScore: 92
+            },
+            {
+              id: 5,
+              name: 'Đặng Quốc Bảo',
+              avatar: 'QB',
+              role: 'Chăm sóc Pet Hotel (40 phòng)',
+              baseSalary: 6000000,
+              workDays: 25,
+              standardDays: 26,
+              checkedInToday: true,
+              shifts: ['Sáng', 'Chiều'],
+              days: ['T2', 'T3', 'T4', 'T5', 'T7', 'CN'],
+              kpiGroup: 'service',
+              kpiCsat: 4.8,
+              kpiCompletedTasks: 140,
+              kpiOrders: 0,
+              kpiCrossSellMillion: 0,
+              kpiScore: 94
+            },
+            {
+              id: 6,
+              name: 'Võ Thị Thu Hà',
+              avatar: 'TH',
+              role: 'Chăm sóc Pet Hotel & Spa',
+              baseSalary: 6000000,
+              workDays: 24,
+              standardDays: 26,
+              checkedInToday: false,
+              shifts: ['Chiều', 'Tối'],
+              days: ['T2', 'T4', 'T5', 'T6', 'T7', 'CN'],
+              kpiGroup: 'service',
+              kpiCsat: 4.6,
+              kpiCompletedTasks: 128,
+              kpiOrders: 0,
+              kpiCrossSellMillion: 0,
+              kpiScore: 90
+            },
+            {
+              id: 7,
+              name: 'Bùi Thanh Tùng',
+              avatar: 'TT',
+              role: 'Bán hàng, Kho & Kế toán',
+              baseSalary: 7000000,
+              workDays: 26,
+              standardDays: 26,
+              checkedInToday: false,
+              shifts: ['Sáng', 'Chiều'],
+              days: ['T2', 'T3', 'T4', 'T5', 'T6', 'T7'],
+              kpiGroup: 'sales',
+              kpiOrders: 160,
+              kpiCrossSellMillion: 22.0,
+              kpiCsat: 4.7,
+              kpiCompletedTasks: 0,
+              kpiScore: 93
+            },
+            {
+              id: 8,
+              name: 'Huỳnh Minh Khôi',
+              avatar: 'MK',
+              role: 'Tài xế PetShip (Bán thời gian)',
+              baseSalary: 3500000,
+              workDays: 18,
+              standardDays: 20,
+              checkedInToday: false,
+              shifts: ['Sáng', 'Tối'],
+              days: ['T3', 'T5', 'T6', 'T7', 'CN'],
+              kpiGroup: 'sales',
+              kpiOrders: 85,
+              kpiCrossSellMillion: 4.5,
+              kpiCsat: 4.8,
+              kpiCompletedTasks: 0,
+              kpiScore: 91
+            }
+          ],
+
+          // 8. Function 4: Đào tạo On-Job (SOP) & Đào tạo Tập trung (3 yếu tố)
+          activeSopModal: null,
+          sopYoutubeInput: '',
+          sopPlayerMode: 'canvas',
+          sopIsPlaying: false,
+          sopElapsedSeconds: 0,
+          sopTotalDuration: 40,
+          sopAnimFrameId: null,
+          sopLastFrameTs: null,
+          sopModules: [
+            {
+              id: 'sop-1',
+              category: 'Spa & Grooming',
+              duration: '25 phút',
+              title: 'SOP 01: Quy trình Tắm sấy & Cắt tỉa 7 bước chuẩn Spa',
+              summary: 'Kiểm tra da lông, vệ sinh tai/móng, tắm khử mùi 2 lần, sấy bông đúng nhiệt độ và cắt tỉa tạo kiểu an toàn.',
+              videoTitle: 'Hướng dẫn tắm & cắt tỉa grooming chó mèo cơ bản',
+              youtubeId: '',
+              youtubeUrl: '',
+              youtubeEmbedUrl: '',
+              fallbackMp4Url: 'https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/ForBiggerFun.mp4',
+              completedCount: 7,
+              steps: [
+                'Tiếp nhận bé, kiểm tra tình trạng ve rận/viêm da và chụp ảnh trước dịch vụ.',
+                'Chải gỡ rối lông trước khi làm ướt, cắt móng và vệ sinh tuyến hôi.',
+                'Tắm lần 1 bằng sữa tắm làm sạch sâu, tắm lần 2 bằng sữa tắm dưỡng mượt.',
+                'Sấy khô ở mức nhiệt 38-42°C, kết hợp chải tơi lông từ chân lên ngọn.',
+                'Cắt tỉa tạo kiểu theo yêu cầu chủ nuôi và xịt dưỡng hoàn thiện.'
+              ]
+            },
+            {
+              id: 'sop-2',
+              category: 'Pet Hotel 40 Phòng',
+              duration: '30 phút',
+              title: 'SOP 02: Vận hành & Chăm sóc lưu trú 40 phòng Pet Hotel',
+              summary: 'Quy chuẩn khử khuẩn phòng riêng, theo dõi khẩu phần ăn uống, dắt dạo 2 lần/ngày và gửi video cập nhật cho chủ.',
+              videoTitle: 'Quy trình vệ sinh & chăm sóc chuồng trại khách sạn thú cưng',
+              youtubeId: '',
+              youtubeUrl: '',
+              youtubeEmbedUrl: '',
+              fallbackMp4Url: 'https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/ForBiggerBlazes.mp4',
+              completedCount: 8,
+              steps: [
+                'Kiểm tra sổ tiêm phòng và tình trạng sức khỏe ngoại quan khi check-in phòng.',
+                'Khử khuẩn toàn bộ khay ăn, đệm ngủ bằng dung dịch an toàn thú cưng mỗi sáng.',
+                'Cho ăn đúng khung giờ và định lượng ghi trên bảng tên từng phòng.',
+                'Quay clip 15 giây lúc bé ăn/chơi gửi qua Zalo cho khách hàng mỗi ngày.'
+              ]
+            },
+            {
+              id: 'sop-3',
+              category: 'PetShip Vận Chuyển',
+              duration: '15 phút',
+              title: 'SOP 03: Giao nhận đưa đón thú cưng PetShip 3 bước',
+              summary: 'Đảm bảo lồng vận chuyển khóa 2 chốt, điều hòa thoáng khí và xác nhận bàn giao tận tay chủ nuôi tại Quận 1 & lân cận.',
+              videoTitle: 'Hướng dẫn đưa thú cưng vào lồng vận chuyển an toàn',
+              youtubeId: '',
+              youtubeUrl: '',
+              youtubeEmbedUrl: '',
+              fallbackMp4Url: 'https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/ForBiggerEscapes.mp4',
+              completedCount: 6,
+              steps: [
+                'Bước 1 (Đón bé): Kiểm tra lồng chuyên dụng, khóa 2 chốt an toàn và chụp ảnh xác nhận tại nhà khách.',
+                'Bước 2 (Di chuyển): Giữ nhiệt độ xe ổn định, chạy êm, tuyệt đối không mở cửa lồng giữa đường.',
+                'Bước 3 (Bàn giao): Giao bé trực tiếp cho lễ tân/chủ nuôi và ký xác nhận hoàn tất chuyến.'
+              ]
+            },
+            {
+              id: 'sop-4',
+              category: 'An Toàn Lao Động',
+              duration: '20 phút',
+              title: 'SOP 04: Kỹ năng trấn an & Xử lý thú cưng nhát nước, hung dữ',
+              summary: 'Nhận biết ngôn ngữ cơ thể stress của chó mèo, kỹ thuật giữ an toàn không gây hoảng loạn và phòng tránh cào cắn.',
+              videoTitle: 'Kỹ năng trấn an tâm lý chó mèo sợ nước khi tắm sấy',
+              youtubeId: '',
+              youtubeUrl: '',
+              youtubeEmbedUrl: '',
+              fallbackMp4Url: 'https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/ForBiggerJoy.mp4',
+              completedCount: 8,
+              steps: [
+                'Quan sát dấu hiệu cảnh báo: cụp tai, gầm gừ nhẹ, liếm mép liên tục hoặc gồng cứng người.',
+                'Cho bé làm quen mùi hương bàn tay 1-2 phút trước khi chạm vào vùng đầu/cổ.',
+                'Sử dụng dây đai hỗ trợ hoặc rọ mõm mềm chuyên dụng khi cần thiết, luôn giữ giọng nói trầm ấm.'
+              ]
+            }
+          ],
+          trainingErrors: {
+            time: false,
+            location: false,
+            topic: false
+          },
+          trainingForm: {
+            cycle: 'Chu kỳ 1 tháng',
+            time: '2026-12-20T09:00',
+            location: 'Phòng họp Tầng 2 — 88 Nguyễn Thị Minh Khai, Q.1',
+            topic: 'Nâng cao kỹ năng tư vấn bán chéo & Chuẩn hóa quy trình Pet Hotel 40 phòng'
+          },
+          trainingSessions: [
+            {
+              id: 1,
+              cycle: 'Chu kỳ 1 tháng',
+              timeFormatted: '09:00 - 20/12/2026',
+              location: 'Phòng họp Tầng 2 — 88 Nguyễn Thị Minh Khai, Q.1',
+              topic: 'Nâng cao kỹ năng tư vấn bán chéo & Chuẩn hóa quy trình Pet Hotel 40 phòng',
+              announcementText:
+                '[THÔNG BÁO ĐÀO TẠO TẬP TRUNG - PETCARE360]\\n' +
+                '- Chu kỳ: Chu kỳ 1 tháng\\n' +
+                '- Time (Thời gian): 09:00 - 20/12/2026\\n' +
+                '- Location (Địa điểm): Phòng họp Tầng 2 — 88 Nguyễn Thị Minh Khai, Q.1\\n' +
+                '- Topic (Chủ đề): Nâng cao kỹ năng tư vấn bán chéo & Chuẩn hóa quy trình Pet Hotel 40 phòng\\n' +
+                'Đề nghị toàn thể 8 nhân sự có mặt đúng giờ!'
+            }
+          ],
+
+          // 9. Function 5: Teambuilding & Động viên tinh thần
+          isGeneratingTeambuilding: false,
+          teambuildingSuggestions: [
+            {
+              title: 'PetCare360 Coffee & Boardgame Night (Tối thứ 6)',
+              description: 'Tổ chức tiệc nhẹ pizza/trà sữa và chơi boardgame giải trí ngay tại sảnh sau 20h, kết hợp vinh danh "Gương mặt được thú cưng yêu thích nhất tháng".',
+              budget: '1.800.000đ / 8 người'
+            },
+            {
+              title: 'Workshop Làm Bánh Thưởng (Treats) Cho Thú Cưng & Tiệc BBQ',
+              description: 'Cả team cùng tự tay làm bánh dinh dưỡng tặng các bé đang lưu trú tại Pet Hotel 40 phòng, sau đó liên hoan BBQ ấm cúng tại Quận 1.',
+              budget: '3.200.000đ / 8 người'
+            }
+          ],
+          teambuildingPlans: [
+            {
+              id: 101,
+              date: '28/12/2026',
+              title: 'Tiệc Tất Niên Nhỏ & Trao Thưởng CSAT Xuất Sắc Quý IV',
+              description: 'Liên hoan ẩm thực Quận 1 và trao thưởng nóng cho nhân sự đạt điểm hài lòng khách hàng 4.9/5.0 sao.',
+              budget: '4.000.000đ'
+            }
+          ],
+
+          // 10. Function 6: Chấm công trực tuyến 1 chạm
+          selectedAttendanceEmpId: 6,
+          selectedAttendanceShift: 'Sáng (08:00)',
+          attendanceDemoMode: 'realtime',
+          attendanceLogs: [
+            {
+              id: 1001,
+              empName: 'Trần Minh Quân',
+              type: 'checkin',
+              shift: 'Sáng (08:00)',
+              timestamp: '07:52:14 - Hôm nay',
+              status: 'Đúng giờ'
+            },
+            {
+              id: 1002,
+              empName: 'Lê Ngọc Ánh',
+              type: 'checkin',
+              shift: 'Sáng (08:00)',
+              timestamp: '07:56:40 - Hôm nay',
+              status: 'Đúng giờ'
+            },
+            {
+              id: 1003,
+              empName: 'Nguyễn Hoàng Nam',
+              type: 'checkin',
+              shift: 'Sáng (08:00)',
+              timestamp: '07:58:05 - Hôm nay',
+              status: 'Đúng giờ'
+            },
+            {
+              id: 1004,
+              empName: 'Phạm Thảo Vy',
+              type: 'checkin',
+              shift: 'Chiều (13:00)',
+              timestamp: '12:55:19 - Hôm nay',
+              status: 'Đúng giờ'
+            },
+            {
+              id: 1005,
+              empName: 'Đặng Quốc Bảo',
+              type: 'checkin',
+              shift: 'Sáng (08:00)',
+              timestamp: '08:12:33 - Hôm nay',
+              status: 'Đi trễ'
+            }
+          ],
+
+          // =================================================================
+          // COMPUTED GETTERS (ĐỒNG BỘ TỰ ĐỘNG GIỮA CÁC FUNCTION)
+          // =================================================================
+          get monthlyBaseSalary() {
+            return this.employees.reduce((sum, emp) => sum + Number(emp.baseSalary || 0), 0);
+          },
+          get monthlyBaseSalaryMillion() {
+            return Math.round(this.monthlyBaseSalary / 1000000);
+          },
+          get annualBaseSalaryMillion() {
+            return Math.round((this.monthlyBaseSalary * 12) / 1000000);
+          },
+          get totalMonthlyBonus() {
+            return this.employees.reduce((sum, emp) => sum + this.calculateEmpBonus(emp), 0);
+          },
+          get totalMonthlyPayroll() {
+            return this.employees.reduce((sum, emp) => sum + this.calculateEmpTotalIncome(emp), 0);
+          },
+          get averageKpi() {
+            if (!this.employees.length) return 0;
+            const total = this.employees.reduce((sum, emp) => sum + Number(emp.kpiScore || 0), 0);
+            return (total / this.employees.length).toFixed(1);
+          },
+          get todayCheckedInCount() {
+            return this.employees.filter(e => e.checkedInToday).length;
+          },
+          get currentSopStepIndex() {
+            const steps = this.activeSopModal?.steps || [];
+            if (!steps.length) return 0;
+            const stepDuration = this.sopTotalDuration / steps.length;
+            const idx = Math.floor(this.sopElapsedSeconds / stepDuration);
+            return Math.min(steps.length - 1, Math.max(0, idx));
+          },
+
+          // =================================================================
+          // INITIALIZATION & LOCALSTORAGE PERSISTENCE
+          // =================================================================
+          init() {
+            try {
+              const savedKey = localStorage.getItem('petcare360_gemini_api_key');
+              const savedModel = localStorage.getItem('petcare360_gemini_model');
+              const savedModelsList = localStorage.getItem('petcare360_gemini_models_list');
+              const savedEmployees = localStorage.getItem('petcare360_hr_employees');
+              const savedLogs = localStorage.getItem('petcare360_hr_attendance_logs');
+
+              const isBlockedModelId = (id) => {
+                const lower = (id || '').toLowerCase();
+                const blockedKeywords = [
+                  'tts',
+                  'audio',
+                  'imagen',
+                  'veo',
+                  'embedding',
+                  'aqa',
+                  'gemini-1.5',
+                  'gemini-2.0',
+                  'gemini-2.5-flash'
+                ];
+                return blockedKeywords.some(kw => lower.includes(kw));
+              };
+
+              if (savedKey) this.apiKey = savedKey;
+              if (savedModelsList) {
+                const parsedList = JSON.parse(savedModelsList);
+                if (Array.isArray(parsedList) && parsedList.length > 0) {
+                  const cleanSavedList = parsedList.filter(m => !isBlockedModelId(m.id));
+                  if (cleanSavedList.length > 0) {
+                    this.availableModels = cleanSavedList;
+                  }
+                }
+              }
+              if (savedModel && !isBlockedModelId(savedModel)) {
+                this.selectedModel = savedModel;
+              } else {
+                this.selectedModel = this.availableModels[0]?.id || 'gemini-3.5-flash-lite';
+              }
+              if (savedEmployees) {
+                const parsedEmps = JSON.parse(savedEmployees);
+                if (Array.isArray(parsedEmps) && parsedEmps.length === 8) {
+                  this.employees = parsedEmps;
+                }
+              }
+              if (savedLogs) {
+                const parsedLogs = JSON.parse(savedLogs);
+                if (Array.isArray(parsedLogs)) {
+                  this.attendanceLogs = parsedLogs;
+                }
+              }
+            } catch (e) {
+              console.warn('Không thể đọc localStorage:', e);
+            }
+
+            // Đặt thời gian mặc định cho lịch phỏng vấn (ngày mai 10:00 sáng)
+            const tomorrow = new Date(Date.now() + 86400000);
+            tomorrow.setHours(10, 0, 0, 0);
+            const tzOffset = tomorrow.getTimezoneOffset() * 60000;
+            this.interviewForm.datetime = new Date(tomorrow - tzOffset).toISOString().slice(0, 16);
+            this.updateInterviewTemplate();
+
+            // Đồng hồ thời gian thực cho Function 6
+            this.updateLiveClock();
+            setInterval(() => this.updateLiveClock(), 1000);
+          },
+
+          updateLiveClock() {
+            const now = new Date();
+            this.liveClockTime = now.toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+            this.liveClockDate = now.toLocaleDateString('vi-VN', { weekday: 'long', day: '2-digit', month: '2-digit', year: 'numeric' });
+          },
+
+          saveApiConfig() {
+            try {
+              localStorage.setItem('petcare360_gemini_api_key', this.apiKey.trim());
+              localStorage.setItem('petcare360_gemini_model', this.selectedModel);
+              localStorage.setItem('petcare360_gemini_models_list', JSON.stringify(this.availableModels));
+            } catch (e) {
+              console.warn('Lỗi lưu cấu hình API:', e);
+            }
+          },
+
+          saveHrState() {
+            try {
+              localStorage.setItem('petcare360_hr_employees', JSON.stringify(this.employees));
+              localStorage.setItem('petcare360_hr_attendance_logs', JSON.stringify(this.attendanceLogs));
+            } catch (e) {
+              console.warn('Lỗi lưu dữ liệu HR:', e);
+            }
+          },
+
+          showToast(title, message, type = 'success') {
+            const id = Date.now() + Math.random();
+            this.toasts.push({ id, title, message, type });
+            setTimeout(() => {
+              this.toasts = this.toasts.filter(t => t.id !== id);
+            }, 4200);
+          },
+
+          copyText(text, successTitle = 'Đã sao chép!') {
+            const textarea = document.createElement('textarea');
+            textarea.value = text;
+            textarea.style.position = 'fixed';
+            textarea.style.opacity = '0';
+            document.body.appendChild(textarea);
+            textarea.select();
+            try {
+              document.execCommand('copy');
+              this.showToast(successTitle, 'Nội dung đã sẵn sàng để dán vào Email hoặc Zalo.', 'success');
+            } catch (err) {
+              this.showToast('Không thể sao chép', 'Vui lòng bôi đen văn bản và nhấn Ctrl+C.', 'error');
+            }
+            document.body.removeChild(textarea);
+          },
+
+          formatCurrency(amount) {
+            return new Intl.NumberFormat('vi-VN').format(Math.round(amount || 0)) + 'đ';
+          },
+
+          sanitizePlainText(text) {
+            if (!text || typeof text !== 'string') return '';
+            return text
+              .replace(/\\$\\$/g, '')
+              .replace(/\\$/g, '')
+              .replace(/\\\\\\\\times/g, ' x ')
+              .replace(/\\\\times/g, ' x ')
+              .replace(/\\\\text\\{([^}]*)\\}/g, '$1')
+              .replace(/\\*\\*/g, '')
+              .replace(/^#{1,6}\\s*/gm, '')
+              .replace(/[ \\t]{2,}/g, ' ')
+              .trim();
+          },
+
+          // =================================================================
+          // GEMINI API CONNECTOR & QUÉT MODEL TỰ ĐỘNG
+          // =================================================================
+          async scanAvailableModels() {
+            const key = this.apiKey.trim();
+            if (!key) {
+              this.showToast('Thiếu API Key', 'Vui lòng nhập Google AI Studio API Key trước khi quét model.', 'warning');
+              return;
+            }
+
+            this.isScanningModels = true;
+            try {
+              const url = `https://generativelanguage.googleapis.com/v1beta/models?key=${encodeURIComponent(key)}`;
+              const res = await fetch(url);
+              const data = await res.json();
+
+              if (!res.ok) {
+                throw new Error(data.error?.message || `HTTP ${res.status}`);
+              }
+
+              const blockedKeywords = [
+                'tts',
+                'audio',
+                'imagen',
+                'veo',
+                'embedding',
+                'aqa',
+                'gemini-1.5',
+                'gemini-2.0',
+                'gemini-2.5-flash'
+              ];
+
+              const filtered = (data.models || [])
+                .filter(m => {
+                  const supportsGen =
+                    Array.isArray(m.supportedGenerationMethods) &&
+                    m.supportedGenerationMethods.includes('generateContent');
+                  if (!supportsGen) return false;
+
+                  const idLower = m.name.replace(/^models\\//, '').toLowerCase();
+                  const isBlocked = blockedKeywords.some(kw => idLower.includes(kw));
+                  if (isBlocked) return false;
+
+                  return (
+                    idLower.includes('gemini-3.5') ||
+                    idLower.includes('gemini-3.1') ||
+                    idLower.includes('gemini-3') ||
+                    idLower.includes('gemini-2.5-pro')
+                  );
+                })
+                .map(m => {
+                  const id = m.name.replace(/^models\\//, '');
+                  return {
+                    id,
+                    label: `${id}${m.displayName ? ' (' + m.displayName + ')' : ''}`
+                  };
+                });
+
+              if (filtered.length === 0) {
+                throw new Error('Không tìm thấy model dòng mới hỗ trợ văn bản (3.5 / 3.1 / 2.5-pro) phù hợp.');
+              }
+
+              const priorityOrder = [
+                'gemini-3.5-flash-lite',
+                'gemini-3.5-flash',
+                'gemini-3.1-flash',
+                'gemini-3.1-pro',
+                'gemini-2.5-pro'
+              ];
+
+              filtered.sort((a, b) => {
+                const idxA = priorityOrder.findIndex(p => a.id.toLowerCase().includes(p));
+                const idxB = priorityOrder.findIndex(p => b.id.toLowerCase().includes(p));
+                const rankA = idxA === -1 ? 99 : idxA;
+                const rankB = idxB === -1 ? 99 : idxB;
+                return rankA - rankB;
+              });
+
+              this.availableModels = filtered;
+              const preferred =
+                filtered.find(m => m.id.toLowerCase().includes('gemini-3.5-flash-lite')) ||
+                filtered.find(m => m.id.toLowerCase().includes('gemini-3.5-flash')) ||
+                filtered.find(m => m.id.toLowerCase().includes('gemini-3.1-flash')) ||
+                filtered.find(m => m.id.toLowerCase().includes('gemini-3.1-pro')) ||
+                filtered.find(m => m.id.toLowerCase().includes('gemini-2.5-pro')) ||
+                filtered[0];
+              this.selectedModel = preferred.id;
+              this.saveApiConfig();
+
+              this.showToast(
+                'Quét Model thành công!',
+                `Đã lọc ${filtered.length} model văn bản chuẩn. Tự động chọn: ${this.selectedModel}`,
+                'success'
+              );
+            } catch (err) {
+              this.showToast('Lỗi quét Model Gemini', err.message, 'error');
+            } finally {
+              this.isScanningModels = false;
+            }
+          },
+
+          async callGeminiGenerate({ systemPrompt, userPrompt, jsonSchema = null }) {
+            const key = this.apiKey.trim();
+            if (!key) return null; // Trả về null để kích hoạt Demo Mode thông minh
+
+            const modelName = this.selectedModel || 'gemini-3.5-flash-lite';
+            const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(modelName)}:generateContent?key=${encodeURIComponent(key)}`;
+
+            const payload = {
+              systemInstruction: {
+                parts: [{ text: systemPrompt }]
+              },
+              contents: [
+                {
+                  role: 'user',
+                  parts: [{ text: userPrompt }]
+                }
+              ],
+              generationConfig: {
+                temperature: 0.45
+              }
+            };
+
+            if (jsonSchema) {
+              payload.generationConfig.responseMimeType = 'application/json';
+              payload.generationConfig.responseSchema = jsonSchema;
+            }
+
+            const response = await fetch(endpoint, {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify(payload)
+            });
+
+            const data = await response.json();
+            if (!response.ok) {
+              throw new Error(data.error?.message || `Lỗi Gemini API (${response.status})`);
+            }
+
+            const text = data.candidates?.[0]?.content?.parts?.[0]?.text || '';
+            return text;
+          },
+
+          getPetCareSystemContext() {
+            return `Bạn đang làm việc cho hệ thống Quản trị Nhân sự của PetCare360 Admin.
+
+QUY TẮC ĐỊNH DẠNG VĂN BẢN BẮT BUỘC (TUYỆT ĐỐI TUÂN THỦ):
+1. Trả lời 100% bằng văn bản thuần (Plain Text) tiếng Việt CÓ DẤU ĐẦY ĐỦ, chuẩn chính tả (ví dụ: "Trần Thảo Tiên", "TRÚNG TUYỂN", "Cầu tiến và yêu nghề", "Trường học..."). Tuyệt đối KHÔNG viết tiếng Việt không dấu trong bất kỳ trường hợp nào, kể cả bên trong dữ liệu JSON. Trình bày rõ ràng bằng dấu gạch đầu dòng (-) hoặc số thứ tự (1., 2.).
+2. Tuyệt đối KHÔNG sử dụng ký tự Markdown (như **, ###) và KHÔNG sử dụng mã công thức LaTeX (như $, $$, \\\\times, \\\\text{...}).
+3. Mọi phép nhân phải viết bằng chữ x bình thường (ví dụ: 7.000.000đ x 2 = 14.000.000đ).
+
+THÔNG TIN DOANH NGHIỆP & SỐ LIỆU NHÂN SỰ CHUẨN CỦA PETCARE360:
+- Địa điểm duy nhất: 88 Nguyễn Thị Minh Khai, Quận 1, TP.HCM.
+- Dịch vụ kinh doanh: Chỉ có Spa, Grooming, Pet Hotel (quy mô 40 phòng) và PetShip (vận chuyển thú cưng). TUYỆT ĐỐI KHÔNG CÓ khám chữa bệnh / phòng khám thú y.
+- Khi trả lời các câu hỏi về ngân sách/chi phí, BẮT BUỘC phân biệt rõ 2 khái niệm sau:
+  1. Chi phí tuyển dụng (phí đăng tin tuyển mới 1 nhân sự trên TopCV, Vieclam24h...):
+     - Lao động phổ thông (Chăm sóc Hotel, PetShip): 2 - 5 triệu/người.
+     - Senior (Groomer lành nghề, CSKH, Kế toán): 5 - 7 triệu/người.
+     - Mid-Manager: 20 - 30 triệu/người.
+     - Top-Manager: 3 - 6 tháng lương trung bình.
+  2. Chi phí lương vận hành tại PetCare360:
+     - Lương cơ bản bình quân là 7.000.000đ/người/tháng.
+     - Tổng quỹ lương cơ bản 8 nhân sự = 56.000.000đ/tháng = 672.000.000đ/năm (chưa bao gồm phụ cấp, bảo hiểm và thưởng KPI).
+- Khung chấm điểm ứng viên ASK: Attitude (Thái độ - BẮT BUỘC 100% mới nhận, dưới 100% là loại), Skill (Kỹ năng - 50% đến 80%), Knowledge (Kiến thức - 50% đến 80%).
+- Phân loại 4 nhóm động lực: Nhóm 1 (Thất nghiệp tạm thời -> CẢNH BÁO LOẠI), Nhóm 2 (Thu nhập chính -> ƯU TIÊN NHẬN), Nhóm 3 (Cầu tiến/yêu nghề -> ƯU TIÊN NHẬN), Nhóm 4 (Đi làm cho vui/ít cam kết -> CẢNH BÁO LOẠI).`;
+          },
+
+          // =================================================================
+          // FUNCTION 1: AGENT 1 (MS. ROSY HR ADMIN CHAT)
+          // =================================================================
+          sendQuickRosyPrompt(promptText) {
+            this.rosyInput = promptText;
+            this.sendRosyChat();
+          },
+
+          resetRosyChat() {
+            this.rosyMessages = [
+              {
+                role: 'assistant',
+                time: 'Vừa xong',
+                text: 'Hội thoại đã được làm mới. Ms. Rosy sẵn sàng tư vấn tuyển dụng, bóc tách chi phí tuyển dụng với quỹ lương vận hành hoặc rà soát nhân sự cho PetCare360!'
+              }
+            ];
+          },
+
+          async sendRosyChat() {
+            const text = this.rosyInput.trim();
+            if (!text || this.isRosyTyping) return;
+
+            const timeNow = new Date().toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' });
+            this.rosyMessages.push({ role: 'user', time: timeNow, text });
+            this.rosyInput = '';
+            this.isRosyTyping = true;
+            this.scrollRosyToBottom();
+
+            try {
+              const systemPrompt = `${this.getPetCareSystemContext()}
+Vai trò của bạn: Ms. Rosy - Trưởng phòng Hành chính Nhân sự (HR Admin) của PetCare360. Phong cách chuyên nghiệp, sắc sảo, thực tế, trả lời ngắn gọn, có số liệu cụ thể bằng Plain Text (chỉ dùng dấu - hoặc 1., 2., tuyệt đối không dùng **, ###, $, $$, \\\\times).`;
+
+              const aiReply = await this.callGeminiGenerate({
+                systemPrompt,
+                userPrompt: text
+              });
+
+              let finalReply = aiReply;
+              if (!finalReply) {
+                const lower = text.toLowerCase();
+                if (lower.includes('ngân sách') || lower.includes('chi phí') || lower.includes('lương') || lower.includes('groomer') || lower.includes('hotel')) {
+                  finalReply =
+                    'Báo cáo chi tiết ngân sách nhân sự tại PetCare360 (88 Nguyễn Thị Minh Khai, Q.1), tách bạch rõ 2 khoản:\\n\\n' +
+                    '1. Chi phí tuyển dụng (phí đăng tin tuyển mới trên TopCV, Vieclam24h...):\\n' +
+                    '- 2 Senior Groomer (khung 5 - 7tr/người): 6.000.000đ x 2 = 12.000.000đ.\\n' +
+                    '- 1 Nhân viên chăm sóc Pet Hotel phổ thông (khung 2 - 5tr/người): 3.500.000đ x 1 = 3.500.000đ.\\n' +
+                    '- Tổng chi phí tuyển dụng dự kiến: 15.500.000đ (Định mức khác: Mid-Manager 20 - 30tr/người; Top-Manager 3 - 6 tháng lương trung bình).\\n\\n' +
+                    '2. Chi phí lương vận hành tại PetCare360:\\n' +
+                    '- Lương cơ bản bình quân: 7.000.000đ/người/tháng.\\n' +
+                    '- Quỹ lương cơ bản hiện tại (8 nhân sự): 7.000.000đ x 8 = 56.000.000đ/tháng (tương đương 672.000.000đ/năm, chưa bao gồm phụ cấp, bảo hiểm và thưởng KPI).';
+                } else if (lower.includes('thú y') || lower.includes('bác sĩ')) {
+                  finalReply =
+                    'Lưu ý quan trọng về định hướng dịch vụ:\\n' +
+                    '- PetCare360 tại 88 Nguyễn Thị Minh Khai, Q.1 CHỈ cung cấp dịch vụ Spa, Grooming, Pet Hotel (40 phòng) và PetShip.\\n' +
+                    '- Chúng ta KHÔNG có phòng khám thú y hay điều trị bệnh, vì vậy KHÔNG tuyển bác sĩ thú y để tránh sai định hướng vận hành và đội quỹ lương.';
+                } else {
+                  finalReply =
+                    'Quy chuẩn sàng lọc nhân sự tại PetCare360:\\n' +
+                    '1. Mô hình ASK:\\n' +
+                    '- Attitude (Thái độ): Bắt buộc đạt 100% mới tuyển.\\n' +
+                    '- Skill (Kỹ năng) & Knowledge (Kiến thức): Đạt 50% - 80% là có thể đào tạo On-Job.\\n' +
+                    '2. Phân loại 4 nhóm động lực:\\n' +
+                    '- Cảnh báo loại: Nhóm 1 (thất nghiệp tạm thời) và Nhóm 4 (đi làm cho vui, ít cam kết).\\n' +
+                    '- Ưu tiên nhận: Nhóm 2 (thu nhập chính) và Nhóm 3 (cầu tiến, yêu thú cưng).';
+                }
+              }
+
+              finalReply = this.sanitizePlainText(finalReply);
+
+              this.rosyMessages.push({
+                role: 'assistant',
+                time: new Date().toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' }),
+                text: finalReply
+              });
+            } catch (err) {
+              this.showToast('Lỗi Ms. Rosy', err.message, 'error');
+            } finally {
+              this.isRosyTyping = false;
+              this.scrollRosyToBottom();
+            }
+          },
+
+          scrollRosyToBottom() {
+            setTimeout(() => {
+              const box = document.getElementById('rosyChatBox');
+              if (box) box.scrollTop = box.scrollHeight;
+            }, 50);
+          },
+
+          // =================================================================
+          // FUNCTION 2: AGENT 2 (MS. LUCY — PDF.JS & PHÂN TÍCH 4 TIÊU CHÍ CV)
+          // =================================================================
+          async handlePdfUpload(event) {
+            const file = event.target.files?.[0];
+            if (!file) return;
+
+            if (file.type !== 'application/pdf' && !file.name.toLowerCase().endsWith('.pdf')) {
+              this.showToast('Sai định dạng tệp', 'Vui lòng chỉ tải lên file CV định dạng .pdf', 'error');
+              return;
+            }
+
+            this.isParsingCv = true;
+            this.cvFileName = file.name;
+            this.meetingTurns = [];
+            this.meetingCurrentTurn = 0;
+            this.meetingFinalSummary = null;
+
+            // Xóa dữ liệu mẫu cũ ngay lập tức để hiển thị trạng thái đang phân tích CV mới
+            this.cvStructured = {
+              info: 'Đang đọc và phân tích thông tin cá nhân từ CV mới...',
+              education: 'Đang đọc và phân tích học vấn từ CV mới...',
+              experience: 'Đang đọc và phân tích kinh nghiệm làm việc từ CV mới...',
+              skills: 'Đang đọc và phân tích kỹ năng từ CV mới...'
+            };
+
+            try {
+              const arrayBuffer = await file.arrayBuffer();
+              if (!window.pdfjsLib) {
+                throw new Error('Thư viện PDF.js chưa sẵn sàng.');
+              }
+
+              const pdf = await window.pdfjsLib.getDocument({ data: arrayBuffer }).promise;
+              let extractedText = '';
+
+              for (let pageNum = 1; pageNum <= pdf.numPages; pageNum++) {
+                const page = await pdf.getPage(pageNum);
+                const textContent = await page.getTextContent();
+                let lastY = null;
+                let pageLines = '';
+
+                for (const item of textContent.items) {
+                  const currentY = item.transform ? item.transform[5] : null;
+                  if (lastY !== null && currentY !== null && Math.abs(currentY - lastY) > 5) {
+                    pageLines += '\\n';
+                  } else if (pageLines.length > 0 && !pageLines.endsWith('\\n') && !pageLines.endsWith(' ')) {
+                    pageLines += ' ';
+                  }
+                  pageLines += item.str;
+                  if (currentY !== null) lastY = currentY;
+                }
+                extractedText += pageLines.trim() + '\\n\\n';
+              }
+
+              extractedText = extractedText.trim();
+              if (!extractedText) {
+                throw new Error('File PDF không có lớp văn bản (có thể là ảnh scan). Vui lòng thử file PDF xuất từ Word/Canva.');
+              }
+
+              this.cvRawText = extractedText;
+              this.isParsingCv = false;
+              this.showToast('PDF.js đã trích xuất xong!', `Đã đọc ${pdf.numPages} trang (${extractedText.length} ký tự). Ms. Lucy đang phân tích...`, 'success');
+
+              // Tự động gửi văn bản thô vừa trích xuất cho Gemini API phân tích 4 tiêu chí
+              await this.analyzeCvWithLucy(extractedText);
+            } catch (err) {
+              this.isParsingCv = false;
+              this.cvStructured = {
+                info: 'Không trích xuất được dữ liệu từ file PDF.',
+                education: 'Vui lòng kiểm tra lại file PDF.',
+                experience: 'Không có dữ liệu.',
+                skills: 'Không có dữ liệu.'
+              };
+              this.showToast('Lỗi đọc file PDF', err.message, 'error');
+            } finally {
+              event.target.value = '';
+            }
+          },
+
+          loadSampleCv(sampleKey) {
+            this.meetingTurns = [];
+            this.meetingCurrentTurn = 0;
+            this.meetingFinalSummary = null;
+
+            if (sampleKey === 'senior_groomer') {
+              this.cvFileName = 'CV_TranThiMyDuyen_Groomer.pdf (Mẫu 1 - Đạt)';
+              this.cvRawText =
+                'HỌ VÀ TÊN: Trần Thị Mỹ Duyên | Năm sinh: 1998 | SĐT: 0908.458.789 | Địa chỉ: Phường Đa Kao, Quận 1, TP.HCM (cách 88 Nguyễn Thị Minh Khai 1.2km).\\n' +
+                'VỊ TRÍ ỨNG TUYỂN: Senior Groomer (Spa & Cắt tỉa tạo kiểu).\\n' +
+                'HỌC VẤN: Tốt nghiệp Cao đẳng Kinh tế Đối ngoại; Chứng chỉ Grooming Level B tại Học viện Pet Art.\\n' +
+                'KINH NGHIỆM: 4 năm liên tục (2022 - 2026) làm Senior Groomer tại Happy Pet Spa Q.3. Gắn bó ổn định, tìm kiếm công việc thu nhập chính lâu dài và cơ hội nâng cao tay nghề.\\n' +
+                'KỸ NĂNG: Thành thạo tắm sấy Spa, cắt tỉa tạo kiểu Poodle/Corgi/Phốc sóc, kiên nhẫn trấn an thú cưng nhát nước, tư vấn bán chéo gói dưỡng lông.';
+              this.cvStructured = {
+                info: '- Họ tên: Trần Thị Mỹ Duyên (1998)\\n- SĐT: 0908.458.789 | Quận 1 (cách cơ sở 1.2km)\\n- Vị trí: Senior Groomer',
+                education: '- Cao đẳng Kinh tế Đối ngoại\\n- Chứng chỉ Grooming Level B (Học viện Pet Art)',
+                experience: '- 4 năm liên tục (2022-2026) làm Senior Groomer tại Happy Pet Spa Q.3. Gắn bó ổn định, tìm kiếm thu nhập chính & thăng tiến nghề nghiệp.',
+                skills: '- Cắt tỉa tạo kiểu Poodle/Corgi, tắm sấy chuẩn Spa\\n- Kiên nhẫn trấn an thú cưng nhát nước, tư vấn bán chéo tốt'
+              };
+              this.interviewForm.candidateName = 'Trần Thị Mỹ Duyên';
+              this.interviewForm.position = 'Senior Groomer';
+            } else {
+              this.cvFileName = 'CV_NguyenVanHung_ThuY.pdf (Mẫu 2 - Cảnh báo)';
+              this.cvRawText =
+                'HỌ VÀ TÊN: Nguyễn Văn Hùng | Năm sinh: 2002 | SĐT: 0912.334.556 | Địa chỉ: Quận 12, TP.HCM (cách Q.1 khoảng 16km).\\n' +
+                'VỊ TRÍ ỨNG TUYỂN: Nhân viên chăm sóc Pet Hotel / Trợ lý Bác sĩ Thú y khám chữa bệnh.\\n' +
+                'HỌC VẤN: Trung cấp Chăn nuôi Thú y.\\n' +
+                'KINH NGHIỆM: Đã làm qua 4 công việc khác nhau trong 1 năm (mỗi nơi 1-2 tháng). Hiện đang thất nghiệp tạm thời, muốn đi làm tạm cho vui trong lúc chờ xin vào bệnh viện thú y.\\n' +
+                'KỸ NĂNG: Biết tiêm truyền cơ bản, chưa từng làm Spa hay Grooming.';
+              this.cvStructured = {
+                info: '- Họ tên: Nguyễn Văn Hùng (2002)\\n- SĐT: 0912.334.556 | Quận 12 (cách cơ sở 16km)\\n- Vị trí: Chăm sóc Hotel / Trợ lý Thú y',
+                education: '- Trung cấp Chăn nuôi Thú y (Thiên về khám chữa bệnh)',
+                experience: '- Nhảy việc 4 nơi trong 1 năm (mỗi nơi 1-2 tháng). Đang thất nghiệp tạm thời, làm tạm cho vui chờ bệnh viện thú y.',
+                skills: '- Tiêm truyền thú y cơ bản (Không phù hợp PetCare360 vì cơ sở không khám thú y)\\n- Chưa có kỹ năng Spa/Grooming'
+              };
+              this.interviewForm.candidateName = 'Nguyễn Văn Hùng';
+              this.interviewForm.position = 'Chăm sóc Pet Hotel';
+            }
+
+            this.updateInterviewTemplate();
+            this.showToast('Đã nạp CV mẫu', `Ms. Lucy đã phân loại xong 4 tiêu chí cho ${this.interviewForm.candidateName}.`, 'success');
+          },
+
+          async analyzeCvWithLucy(rawText) {
+            if (!rawText || !rawText.trim()) return;
+            this.isAnalyzingCv = true;
+
+            const schema = {
+              type: 'OBJECT',
+              properties: {
+                candidateName: {
+                  type: 'STRING',
+                  description: 'Họ và tên đầy đủ của ứng viên bằng tiếng Việt có dấu chuẩn chính tả (ví dụ: Trần Thảo Tiên).'
+                },
+                targetPosition: {
+                  type: 'STRING',
+                  description: 'Vị trí ứng tuyển viết bằng tiếng Việt có dấu đầy đủ, chuẩn chính tả.'
+                },
+                info: {
+                  type: 'STRING',
+                  description: 'Thông tin cá nhân viết bằng tiếng Việt có dấu đầy đủ, chuẩn chính tả, dùng gạch đầu dòng (-).'
+                },
+                education: {
+                  type: 'STRING',
+                  description: 'Thông tin học vấn (Trường học, chuyên ngành, GPA, chứng chỉ...) viết bằng tiếng Việt có dấu đầy đủ, chuẩn chính tả.'
+                },
+                experience: {
+                  type: 'STRING',
+                  description: 'Kinh nghiệm làm việc và hoạt động ngoại khóa viết bằng tiếng Việt có dấu đầy đủ, chuẩn chính tả.'
+                },
+                skills: {
+                  type: 'STRING',
+                  description: 'Kỹ năng chuyên môn, kỹ năng mềm, ngoại ngữ viết bằng tiếng Việt có dấu đầy đủ, chuẩn chính tả.'
+                }
+              },
+              required: ['candidateName', 'targetPosition', 'info', 'education', 'experience', 'skills']
+            };
+
+            const systemPrompt = `${this.getPetCareSystemContext()}
+Bạn là Ms. Lucy - Chuyên viên Sàng lọc CV (CV Screener) của PetCare360.
+Nhiệm vụ: Đọc kỹ đoạn văn bản thô trích xuất từ file CV.pdf của ứng viên và bóc tách CHÍNH XÁC thông tin thật có trong CV vào 4 tiêu chí.
+Yêu cầu định dạng & chính tả (BẮT BUỘC):
+- Toàn bộ nội dung trong JSON trả về (candidateName, targetPosition, info, education, experience, skills) BẮT BUỘC phải viết 100% bằng tiếng Việt CÓ DẤU ĐẦY ĐỦ, chuẩn chính tả (ví dụ: "Trần Thảo Tiên", "Trường học...", "Kinh nghiệm làm việc...", "Kỹ năng..."). Tuyệt đối KHÔNG viết tiếng Việt không dấu (nếu tên ứng viên trong văn bản thô bị mất dấu do định dạng file PDF thì hãy khôi phục dấu tiếng Việt chính xác).
+- Trình bày bằng văn bản thuần (Plain Text), dùng dấu gạch đầu dòng (-) hoặc số thứ tự (1., 2.). Tuyệt đối KHÔNG dùng ký tự **, ###, $, $$, \\\\times. Nếu mục nào trong CV không đề cập thì ghi rõ "Chưa đề cập trong CV", tuyệt đối không tự bịa thông tin:
+1. info: Họ tên đầy đủ, năm sinh/tuổi, số điện thoại, email, địa chỉ cư trú, vị trí ứng tuyển.
+2. education: Trường học, chuyên ngành, GPA (nếu có), bằng cấp, chứng chỉ (ví dụ MOS, Aptis, ngoại ngữ, chứng chỉ nghề...).
+3. experience: Kinh nghiệm làm việc, hoạt động ngoại khóa, câu lạc bộ, dự án đã tham gia và thời gian gắn bó.
+4. skills: Toàn bộ kỹ năng chuyên môn, kỹ năng mềm, tin học, ngoại ngữ và sở thích (nếu có).`;
+
+            try {
+              const aiJson = await this.callGeminiGenerate({
+                systemPrompt,
+                userPrompt: `Hãy phân tích nội dung CV thật dưới đây và trích xuất vào 4 tiêu chí (info, education, experience, skills) bằng tiếng Việt có dấu đầy đủ, chuẩn chính tả:\\n\\n${rawText.slice(0, 8000)}`,
+                jsonSchema: schema
+              });
+
+              if (aiJson) {
+                const cleanedJson = aiJson.replace(/^```json\\s*/i, '').replace(/```\\s*$/i, '').trim();
+                const parsed = JSON.parse(cleanedJson);
+
+                this.cvStructured = {
+                  info: this.sanitizePlainText(parsed.info) || 'Chưa trích xuất được thông tin cá nhân.',
+                  education: this.sanitizePlainText(parsed.education) || 'Chưa đề cập học vấn trong CV.',
+                  experience: this.sanitizePlainText(parsed.experience) || 'Chưa đề cập kinh nghiệm làm việc trong CV.',
+                  skills: this.sanitizePlainText(parsed.skills) || 'Chưa đề cập kỹ năng trong CV.'
+                };
+
+                if (parsed.candidateName) {
+                  this.interviewForm.candidateName = this.sanitizePlainText(parsed.candidateName);
+                }
+                if (parsed.targetPosition) {
+                  this.interviewForm.position = this.sanitizePlainText(parsed.targetPosition);
+                }
+                this.updateInterviewTemplate();
+
+                this.showToast(
+                  'Ms. Lucy đã phân tích xong CV!',
+                  `Đã cập nhật dữ liệu thật của "${this.interviewForm.candidateName}" vào 4 tiêu chí.`,
+                  'success'
+                );
+              } else {
+                this.fallbackExtractRealCvText(rawText);
+                this.showToast(
+                  'Đã trích xuất sơ bộ (Chế độ Demo)',
+                  'Hãy nhập Google AI Studio API Key phía trên và bấm "Phân tích CV" để Ms. Lucy dùng Gemini AI bóc tách sâu hơn.',
+                  'warning'
+                );
+              }
+            } catch (err) {
+              this.fallbackExtractRealCvText(rawText);
+              this.showToast(
+                'Lỗi gọi Gemini phân tích CV',
+                `${err.message}. Hệ thống đã tạm trích xuất dữ liệu thô từ file PDF của bạn.`,
+                'error'
+              );
+            } finally {
+              this.isAnalyzingCv = false;
+            }
+          },
+
+          fallbackExtractRealCvText(rawText) {
+            const emailMatch = rawText.match(/[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\\.[a-zA-Z]{2,}/);
+            const phoneMatch = rawText.match(/(\\+84|0)[0-9\\s.-]{8,13}/);
+            const lines = rawText.split('\\n').map(l => l.trim()).filter(Boolean);
+
+            const eduMatch = rawText.match(/(HỌC VẤN|EDUCATION)[\\s\\S]{0,280}/i);
+            const expMatch = rawText.match(/(KINH NGHIỆM|HOẠT ĐỘNG NGOẠI KHÓA|EXPERIENCE)[\\s\\S]{0,320}/i);
+            const skillMatch = rawText.match(/(KỸ NĂNG|SKILLS|CHỨNG CHỈ)[\\s\\S]{0,320}/i);
+
+            this.cvStructured = {
+              info: this.sanitizePlainText(
+                `- Tệp CV: ${this.cvFileName}\\n` +
+                `- Trích đoạn đầu: ${lines.slice(0, 2).join(' | ')}\\n` +
+                (emailMatch ? `- Email: ${emailMatch[0]}\\n` : '') +
+                (phoneMatch ? `- SĐT: ${phoneMatch[0].trim()}` : '')
+              ),
+              education: eduMatch ? this.sanitizePlainText(eduMatch[0]) : '- Xem chi tiết học vấn trong phần văn bản thô bên dưới.',
+              experience: expMatch ? this.sanitizePlainText(expMatch[0]) : '- Chưa tách riêng mục kinh nghiệm (nhập API Key để Gemini AI phân tích chi tiết).',
+              skills: skillMatch ? this.sanitizePlainText(skillMatch[0]) : '- Xem danh sách kỹ năng trong văn bản thô bên dưới.'
+            };
+            this.interviewForm.candidateName = this.cvFileName.replace(/\\.pdf$/i, '');
+            this.updateInterviewTemplate();
+          },
+
+          // =================================================================
+          // PHÒNG HỌP AI AGENTS (MS. LUCY × MS. ROSY - GIỚI HẠN TỐI ĐA 5 LƯỢT)
+          // =================================================================
+          async startAiMeetingRoom() {
+            if (!this.cvRawText || this.isMeetingRunning) return;
+
+            this.isMeetingRunning = true;
+            this.meetingTurns = [];
+            this.meetingCurrentTurn = 0;
+            this.meetingFinalSummary = null;
+
+            const isPositiveSample =
+              this.cvRawText.includes('Trần Thị Mỹ Duyên') ||
+              (!this.cvRawText.includes('thất nghiệp tạm thời') && !this.cvRawText.includes('cho vui'));
+
+            try {
+              if (this.apiKey.trim()) {
+                const meetingSchema = {
+                  type: 'OBJECT',
+                  properties: {
+                    turns: {
+                      type: 'ARRAY',
+                      items: {
+                        type: 'OBJECT',
+                        properties: {
+                          turnNumber: { type: 'INTEGER' },
+                          speaker: {
+                            type: 'STRING',
+                            description: 'Tên người phát biểu (Ms. Lucy hoặc Ms. Rosy).'
+                          },
+                          roleTitle: {
+                            type: 'STRING',
+                            description: 'Chức danh bằng tiếng Việt có dấu đầy đủ.'
+                          },
+                          content: {
+                            type: 'STRING',
+                            description: 'Nội dung phát biểu viết bằng tiếng Việt có dấu đầy đủ, chuẩn chính tả.'
+                          }
+                        },
+                        required: ['turnNumber', 'speaker', 'roleTitle', 'content']
+                      }
+                    },
+                    finalSummary: {
+                      type: 'OBJECT',
+                      properties: {
+                        candidateName: {
+                          type: 'STRING',
+                          description: 'Họ và tên ứng viên bằng tiếng Việt có dấu đầy đủ, chuẩn chính tả (ví dụ: Trần Thảo Tiên).'
+                        },
+                        passed: { type: 'BOOLEAN' },
+                        verdictBadge: {
+                          type: 'STRING',
+                          description: 'Nhãn kết luận bằng tiếng Việt có dấu đầy đủ, chữ in hoa (ví dụ: TRÚNG TUYỂN • MỜI PHỎNG VẤN hoặc CẢNH BÁO LOẠI • KHÔNG ĐẠT ASK).'
+                        },
+                        ask: {
+                          type: 'OBJECT',
+                          properties: {
+                            attitude: { type: 'INTEGER' },
+                            skill: { type: 'INTEGER' },
+                            knowledge: { type: 'INTEGER' }
+                          },
+                          required: ['attitude', 'skill', 'knowledge']
+                        },
+                        motivationGroup: { type: 'INTEGER' },
+                        motivationLabel: {
+                          type: 'STRING',
+                          description: 'Tên nhóm động lực bằng tiếng Việt có dấu đầy đủ, chuẩn chính tả (ví dụ: Nhóm 2 (Thu nhập chính) & Nhóm 3 (Cầu tiến và yêu nghề)).'
+                        },
+                        motivationNote: {
+                          type: 'STRING',
+                          description: 'Nhận xét chi tiết về động lực và mức độ phù hợp bằng tiếng Việt có dấu đầy đủ, chuẩn chính tả.'
+                        }
+                      },
+                      required: ['candidateName', 'passed', 'verdictBadge', 'ask', 'motivationGroup', 'motivationLabel', 'motivationNote']
+                    }
+                  },
+                  required: ['turns', 'finalSummary']
+                };
+
+                const systemPrompt = `${this.getPetCareSystemContext()}
+Hãy mô phỏng cuộc họp hội đồng tuyển dụng giữa 2 AI Agent gồm ĐÚNG 5 LƯỢT (turnNumber từ 1 đến 5).
+Yêu cầu định dạng & chính tả (BẮT BUỘC):
+- Toàn bộ nội dung phát biểu (turns) và toàn bộ Biên bản chốt đánh giá (finalSummary: candidateName, verdictBadge, motivationLabel, motivationNote) BẮT BUỘC phải viết 100% bằng tiếng Việt CÓ DẤU ĐẦY ĐỦ, chuẩn chính tả (ví dụ: "Trần Thảo Tiên", "TRÚNG TUYỂN", "Cầu tiến và yêu nghề", "Trường học..."). Tuyệt đối KHÔNG viết tiếng Việt không dấu.
+- Viết bằng văn bản thuần (Plain Text) tiếng Việt, trình bày bằng dấu gạch đầu dòng (-) hoặc số thứ tự (1., 2.). Tuyệt đối KHÔNG dùng **, ###, $, $$, \\\\times. Phép nhân viết bằng chữ x bình thường.
+Nội dung từng lượt:
+- Lượt 1: Ms. Lucy (CV Screener) trình bày tóm tắt 4 tiêu chí CV (Info, Education, Experience, Skills).
+- Lượt 2: Ms. Rosy (HR Admin) đặt câu hỏi phản biện về Thái độ (Attitude 100%), khoảng cách tới 88 Nguyễn Thị Minh Khai Q.1 và kiểm tra ứng viên có nhầm PetCare360 là phòng khám thú y hay không.
+- Lượt 3: Ms. Lucy (CV Screener) đối chiếu dữ liệu CV trả lời, đánh giá Skill (50-80%), Knowledge (50-80%) và phân tích dấu hiệu thuộc Nhóm động lực 1, 2, 3 hay 4.
+- Lượt 4: Ms. Rosy (HR Admin) cân đối chi phí tuyển dụng (2-5tr phổ thông / 5-7tr Senior) với quỹ lương vận hành (bình quân 7.000.000đ/người/tháng) và rủi ro nghỉ việc.
+- Lượt 5: Ms. Rosy (HR Admin) CHỐT KẾT QUẢ cuối cùng: Điểm ASK (Attitude bắt buộc 100% mới nhận, Skill 50-80%, Knowledge 50-80%) và phân loại 4 Nhóm động lực (cảnh báo loại Nhóm 1 & Nhóm 4; ưu tiên Nhóm 2 & Nhóm 3).`;
+
+                const rawJson = await this.callGeminiGenerate({
+                  systemPrompt,
+                  userPrompt: `Hãy họp đánh giá CV sau đây trong đúng 5 lượt và xuất toàn bộ dữ liệu JSON bằng tiếng Việt có dấu đầy đủ, chuẩn chính tả:\\n\\n${this.cvRawText.slice(0, 5000)}`,
+                  jsonSchema: meetingSchema
+                });
+
+                const cleanedJson = rawJson.replace(/^```json\\s*/i, '').replace(/```\\s*$/i, '').trim();
+                const parsed = JSON.parse(cleanedJson);
+                const turnsList = (parsed.turns || []).slice(0, 5).map(t => ({
+                  ...t,
+                  speaker: this.sanitizePlainText(t.speaker),
+                  roleTitle: this.sanitizePlainText(t.roleTitle),
+                  content: this.sanitizePlainText(t.content)
+                }));
+
+                for (let i = 0; i < turnsList.length; i++) {
+                  this.meetingCurrentTurn = i + 1;
+                  this.meetingTurns.push(turnsList[i]);
+                  await new Promise(r => setTimeout(r, 450));
+                }
+
+                if (parsed.finalSummary) {
+                  this.meetingFinalSummary = {
+                    ...parsed.finalSummary,
+                    candidateName: this.sanitizePlainText(parsed.finalSummary.candidateName),
+                    verdictBadge: this.sanitizePlainText(parsed.finalSummary.verdictBadge),
+                    motivationLabel: this.sanitizePlainText(parsed.finalSummary.motivationLabel),
+                    motivationNote: this.sanitizePlainText(parsed.finalSummary.motivationNote)
+                  };
+                }
+              } else {
+                const demoScript = isPositiveSample
+                  ? [
+                      {
+                        turnNumber: 1,
+                        speaker: 'Ms. Lucy',
+                        roleTitle: 'CV Screener',
+                        content:
+                          'Báo cáo Ms. Rosy, tôi vừa quét xong CV của ứng viên Trần Thị Mỹ Duyên ứng tuyển Senior Groomer:\\n' +
+                          '- Info: Sinh năm 1998, ở Phường Đa Kao, Q.1 (chỉ cách cơ sở 88 Nguyễn Thị Minh Khai 1.2km).\\n' +
+                          '- Education: Tốt nghiệp Cao đẳng & có Chứng chỉ Grooming Level B.\\n' +
+                          '- Experience & Skills: 4 năm gắn bó liên tục tại 1 Spa thú cưng, thành thạo cắt tỉa Poodle/Corgi và tư vấn bán chéo.'
+                      },
+                      {
+                        turnNumber: 2,
+                        speaker: 'Ms. Rosy',
+                        roleTitle: 'HR Admin',
+                        content:
+                          'Hồ sơ chuyên môn rất sáng và ở ngay Quận 1 là điểm cộng lớn. Tuy nhiên Ms. Lucy kiểm tra giúp tôi 2 điểm cốt lõi:\\n' +
+                          '1. Thái độ (Attitude) khi xử lý thú cưng nhát nước/khó tính có đạt chuẩn 100% kiên nhẫn không?\\n' +
+                          '2. Ứng viên có hiểu rõ PetCare360 chỉ làm Spa, Grooming, Pet Hotel 40 phòng & PetShip (không khám thú y) không?'
+                      },
+                      {
+                        turnNumber: 3,
+                        speaker: 'Ms. Lucy',
+                        roleTitle: 'CV Screener',
+                        content:
+                          'Đối chiếu chi tiết trong CV: Ứng viên ghi rõ kinh nghiệm trấn an thú cưng nhát nước bằng sự kiên nhẫn, đúng định hướng Spa & Grooming của PetCare360.\\n' +
+                          '- Về động lực làm việc: Ứng viên gắn bó 4 năm không nhảy việc, mục tiêu tìm nguồn thu nhập chính ổn định và phát triển tay nghề, thuộc Nhóm 2 (Thu nhập chính) kết hợp Nhóm 3 (Cầu tiến).'
+                      },
+                      {
+                        turnNumber: 4,
+                        speaker: 'Ms. Rosy',
+                        roleTitle: 'HR Admin',
+                        content:
+                          'Rất tốt! Với vị trí Senior Groomer, chi phí đăng tin tuyển dụng là 5 - 7 triệu/người (tách biệt với mức lương cơ bản vận hành bình quân 7.000.000đ/tháng). Chi phí đào tạo On-Job rất thấp vì ứng viên đã có sẵn nền tảng vững và không có rủi ro nghỉ ngang như Nhóm 1 hay Nhóm 4.'
+                      },
+                      {
+                        turnNumber: 5,
+                        speaker: 'Ms. Rosy',
+                        roleTitle: 'HR Admin - Chốt Hội đồng',
+                        content:
+                          'CHỐT KẾT QUẢ PHÒNG HỌP (LƯỢT 5/5):\\n' +
+                          '1. Chấm điểm ASK: Attitude (Thái độ) = 100% (ĐẠT CHUẨN BẮT BUỘC) | Skill (Kỹ năng) = 78% (Đạt khung 50-80%) | Knowledge (Kiến thức) = 75% (Đạt khung 50-80%).\\n' +
+                          '2. Phân loại động lực: Thuộc Nhóm 2 (Thu nhập chính) & Nhóm 3 (Cầu tiến) -> ƯU TIÊN TUYỂN DỤNG.\\n' +
+                          '3. Quyết định: MỜI PHỎNG VẤN TRỰC TIẾP cùng Trưởng nhóm Grooming tại 88 Nguyễn Thị Minh Khai!'
+                      }
+                    ]
+                  : [
+                      {
+                        turnNumber: 1,
+                        speaker: 'Ms. Lucy',
+                        roleTitle: 'CV Screener',
+                        content:
+                          'Báo cáo Ms. Rosy, tôi vừa phân tích CV của ứng viên Nguyễn Văn Hùng (2002, ở Quận 12) ứng tuyển vị trí Chăm sóc Pet Hotel / Trợ lý Bác sĩ Thú y:\\n' +
+                          '- Học vấn: Trung cấp Chăn nuôi Thú y.\\n' +
+                          '- Kinh nghiệm: Thay đổi 4 công việc trong 1 năm (mỗi nơi 1-2 tháng), hiện đang thất nghiệp tạm thời.'
+                      },
+                      {
+                        turnNumber: 2,
+                        speaker: 'Ms. Rosy',
+                        roleTitle: 'HR Admin',
+                        content:
+                          'Khoan đã! Ứng viên đang nhầm lẫn nghiêm trọng: PetCare360 tại 88 Nguyễn Thị Minh Khai, Q.1 chỉ có Spa, Grooming, Pet Hotel 40 phòng & PetShip - hoàn toàn KHÔNG có khám chữa bệnh thú y!\\n' +
+                          'Ngoài ra, lịch sử nhảy việc 4 nơi/năm cho thấy độ cam kết rất thấp.'
+                      },
+                      {
+                        turnNumber: 3,
+                        speaker: 'Ms. Lucy',
+                        roleTitle: 'CV Screener',
+                        content:
+                          'Chính xác thưa Ms. Rosy. Trong CV ứng viên ghi rõ: "thất nghiệp tạm thời, muốn đi làm tạm 1-2 tháng cho vui trong lúc chờ xin vào bệnh viện thú y".\\n' +
+                          '- Dấu hiệu này rơi thẳng vào Nhóm 1 (Thất nghiệp tạm thời) và Nhóm 4 (Đi làm vì vui/ít cam kết).'
+                      },
+                      {
+                        turnNumber: 4,
+                        speaker: 'Ms. Rosy',
+                        roleTitle: 'HR Admin',
+                        content:
+                          'Nếu tuyển ứng viên này vào khu Pet Hotel 40 phòng, chúng ta sẽ tốn chi phí đăng tin tuyển dụng (2 - 5 triệu/người) và công sức đào tạo SOP nhưng ứng viên sẽ nghỉ ngang ngay khi bệnh viện thú y gọi. Hơn nữa Thái độ (Attitude) không đạt 100% cam kết.'
+                      },
+                      {
+                        turnNumber: 5,
+                        speaker: 'Ms. Rosy',
+                        roleTitle: 'HR Admin - Chốt Hội đồng',
+                        content:
+                          'CHỐT KẾT QUẢ PHÒNG HỌP (LƯỢT 5/5):\\n' +
+                          '1. Chấm điểm ASK: Attitude (Thái độ) = 60% (KHÔNG ĐẠT 100% - LOẠI THẲNG) | Skill = 45% | Knowledge = 55%.\\n' +
+                          '2. Phân loại động lực: CẢNH BÁO ĐỎ - Thuộc Nhóm 1 (Thất nghiệp tạm thời) & Nhóm 4 (Đi làm cho vui).\\n' +
+                          '3. Quyết định: LOẠI HỒ SƠ (Gửi thư cảm ơn tự động, không xếp lịch phỏng vấn).'
+                      }
+                    ];
+
+                for (let i = 0; i < demoScript.length; i++) {
+                  this.meetingCurrentTurn = i + 1;
+                  this.meetingTurns.push({
+                    ...demoScript[i],
+                    content: this.sanitizePlainText(demoScript[i].content)
+                  });
+                  await new Promise(r => setTimeout(r, 550));
+                }
+
+                this.meetingFinalSummary = isPositiveSample
+                  ? {
+                      candidateName: 'Trần Thị Mỹ Duyên',
+                      passed: true,
+                      verdictBadge: 'ĐẠT CHUẨN • MỜI PHỎNG VẤN',
+                      ask: { attitude: 100, skill: 78, knowledge: 75 },
+                      motivationGroup: 2,
+                      motivationLabel: 'Nhóm 2 (Thu nhập chính) & Nhóm 3 (Cầu tiến)',
+                      motivationNote: 'Ưu tiên tuyển dụng: Gắn bó lâu dài, yêu nghề Spa/Grooming và ở ngay Quận 1.'
+                    }
+                  : {
+                      candidateName: 'Nguyễn Văn Hùng',
+                      passed: false,
+                      verdictBadge: 'CẢNH BÁO LOẠI • KHÔNG ĐẠT ASK',
+                      ask: { attitude: 60, skill: 45, knowledge: 55 },
+                      motivationGroup: 1,
+                      motivationLabel: 'Cảnh báo loại: Nhóm 1 (Thất nghiệp tạm thời) & Nhóm 4',
+                      motivationNote: 'Rủi ro nghỉ ngang cao, nhầm lẫn PetCare360 là phòng khám thú y và Attitude dưới 100%.'
+                    };
+              }
+
+              if (this.meetingFinalSummary?.candidateName) {
+                this.interviewForm.candidateName = this.meetingFinalSummary.candidateName;
+                this.updateInterviewTemplate();
+              }
+
+              this.showToast('Hoàn tất họp 5/5 lượt!', 'Ms. Rosy đã chốt bảng điểm ASK và phân loại 4 Nhóm động lực.', 'success');
+            } catch (err) {
+              this.showToast('Lỗi Phòng họp AI', err.message, 'error');
+            } finally {
+              this.isMeetingRunning = false;
+            }
+          },
+
+          // =================================================================
+          // XẾP LỊCH PHỎNG VẤN & GỬI THÔNG BÁO
+          // =================================================================
+          openInterviewModal() {
+            this.updateInterviewTemplate();
+            this.showInterviewModal = true;
+          },
+
+          updateInterviewTemplate() {
+            const dt = this.interviewForm.datetime
+              ? new Date(this.interviewForm.datetime).toLocaleString('vi-VN', {
+                  hour: '2-digit',
+                  minute: '2-digit',
+                  day: '2-digit',
+                  month: '2-digit',
+                  year: 'numeric'
+                })
+              : '10:00 ngày mai';
+
+            this.interviewForm.messagePreview =
+              `Kính gửi bạn ${this.interviewForm.candidateName},\\n\\n` +
+              `Phòng Hành chính Nhân sự PetCare360 trân trọng mời bạn tham dự buổi phỏng vấn trực tiếp cho vị trí ${this.interviewForm.position}.\\n\\n` +
+              `- Thời gian: ${dt}\\n` +
+              `- Địa điểm: PetCare360 — Số 88 Nguyễn Thị Minh Khai, Phường Đa Kao, Quận 1, TP.HCM\\n` +
+              `- Hội đồng phỏng vấn: Ms. Rosy (HR Admin) & ${this.interviewForm.departmentLead}\\n\\n` +
+              `Lưu ý: PetCare360 chuyên cung cấp dịch vụ Spa, Grooming, Pet Hotel 40 phòng & PetShip. Bạn vui lòng phản hồi xác nhận tham dự trước 17h00 hôm nay.\\n\\n` +
+              `Trân trọng,\\nMs. Rosy — Phòng Nhân sự PetCare360.`;
+          },
+
+          confirmSendInterview() {
+            this.showInterviewModal = false;
+            this.showToast(
+              'Đã xếp lịch & Gửi thư mời!',
+              `Đã gửi thông báo phỏng vấn tới ${this.interviewForm.candidateName} cùng lịch nhắc cho ${this.interviewForm.departmentLead}.`,
+              'success'
+            );
+          },
+
+          // =================================================================
+          // FUNCTION 3 & 5: TÍNH LƯƠNG, THƯỞNG KPI & BẬT/TẮT PHÂN CA
+          // =================================================================
+          recalculateEmpKpi(emp) {
+            if (!emp) return;
+            let rawScore = 0;
+
+            if (emp.kpiGroup === 'sales') {
+              const orderBaseline = emp.id === 8 ? 90 : 155;
+              const crossSellBaseline = emp.id === 8 ? 5 : 20;
+              const orderPoints = (Number(emp.kpiOrders || 0) / orderBaseline) * 50;
+              const crossSellPoints = (Number(emp.kpiCrossSellMillion || 0) / crossSellBaseline) * 50;
+              rawScore = orderPoints + crossSellPoints;
+            } else {
+              const csat = Number(emp.kpiCsat || 4.5);
+              const csatPoints = ((csat - 3.5) / 1.5) * 50;
+              const taskBaseline = (emp.id === 5 || emp.id === 6) ? 140 : (emp.id === 1 ? 122 : 98);
+              const taskPoints = (Number(emp.kpiCompletedTasks || 0) / taskBaseline) * 50;
+              rawScore = csatPoints + taskPoints;
+            }
+
+            // Cho phép điểm KPI vượt 100%, giới hạn tối đa 120%
+            emp.kpiScore = Math.max(0, Math.min(120, Math.round(rawScore)));
+            this.saveHrState();
+          },
+
+          onManualKpiInput(emp) {
+            if (!emp) return;
+            const val = Number(emp.kpiScore);
+            if (Number.isNaN(val)) {
+              emp.kpiScore = 0;
+            } else if (val > 120) {
+              emp.kpiScore = 120;
+            } else if (val < 0) {
+              emp.kpiScore = 0;
+            }
+            this.saveHrState();
+          },
+
+          calculateEmpBonus(emp) {
+            let baseMetricBonus = 0;
+            if (emp.kpiGroup === 'sales') {
+              const orderBonus = Number(emp.kpiOrders || 0) * 5000;
+              const crossSellBonus = Number(emp.kpiCrossSellMillion || 0) * 35000;
+              baseMetricBonus = orderBonus + crossSellBonus;
+            } else {
+              const csat = Number(emp.kpiCsat || 4.5);
+              const csatMultiplier = csat >= 4.9 ? 650000 : (csat >= 4.7 ? 450000 : 250000);
+              const taskBonus = Number(emp.kpiCompletedTasks || 0) * 4000;
+              baseMetricBonus = csatMultiplier + taskBonus;
+            }
+
+            // Hệ số thưởng theo % KPI (tối đa 120%, vượt 100% nhân thêm hệ số thưởng vượt chỉ tiêu 1.5x)
+            const kpiPercent = Math.max(0, Math.min(120, Number(emp.kpiScore || 0)));
+            const kpiMultiplier = kpiPercent <= 100
+              ? (kpiPercent / 100)
+              : (1 + ((kpiPercent - 100) * 1.5) / 100);
+
+            return Math.round(baseMetricBonus * kpiMultiplier);
+          },
+
+          calculateEmpTotalIncome(emp) {
+            const ratio = Math.min(1.15, Number(emp.workDays || 0) / Number(emp.standardDays || 26));
+            const proratedBase = Math.round(Number(emp.baseSalary || 0) * ratio);
+            return proratedBase + this.calculateEmpBonus(emp);
+          },
+
+          toggleEmployeeShift(empId, shiftName) {
+            const emp = this.employees.find(e => e.id === empId);
+            if (!emp) return;
+            if (emp.shifts.includes(shiftName)) {
+              emp.shifts = emp.shifts.filter(s => s !== shiftName);
+            } else {
+              emp.shifts.push(shiftName);
+            }
+            this.saveHrState();
+          },
+
+          toggleEmployeeDay(empId, day) {
+            const emp = this.employees.find(e => e.id === empId);
+            if (!emp) return;
+            if (emp.days.includes(day)) {
+              emp.days = emp.days.filter(d => d !== day);
+            } else {
+              emp.days.push(day);
+            }
+            this.saveHrState();
+          },
+
+          // =================================================================
+          // FUNCTION 4: ĐÀO TẠO ON-JOB (SOP) & TẬP TRUNG (3 YẾU TỐ)
+          // =================================================================
+          extractYoutubeId(input) {
+            if (!input || typeof input !== 'string') return '';
+            const trimmed = input.trim();
+            if (/^[a-zA-Z0-9_-]{11}$/.test(trimmed)) return trimmed;
+            const patterns = [
+              /(?:youtube\\.com\\/watch\\?v=|youtube\\.com\\/watch\\?.+&v=)([a-zA-Z0-9_-]{11})/,
+              /youtu\\.be\\/([a-zA-Z0-9_-]{11})/,
+              /youtube\\.com\\/embed\\/([a-zA-Z0-9_-]{11})/,
+              /youtube\\.com\\/shorts\\/([a-zA-Z0-9_-]{11})/,
+              /youtube\\.com\\/live\\/([a-zA-Z0-9_-]{11})/
+            ];
+            for (const regex of patterns) {
+              const match = trimmed.match(regex);
+              if (match && match[1]) return match[1];
+            }
+            return '';
+          },
+
+          normalizeYoutubeEmbedUrl(input) {
+            const videoId = this.extractYoutubeId(input);
+            if (!videoId) return '';
+            return `https://www.youtube.com/embed/${videoId}`;
+          },
+
+          formatSopTime(seconds) {
+            const total = Math.max(0, Math.floor(seconds || 0));
+            const mins = String(Math.floor(total / 60)).padStart(2, '0');
+            const secs = String(total % 60).padStart(2, '0');
+            return `${mins}:${secs}`;
+          },
+
+          openSopViewer(sop) {
+            this.stopSopCanvasPlayer();
+            this.sopPlayerMode = 'canvas';
+            const normalizedEmbed = this.normalizeYoutubeEmbedUrl(sop.youtubeUrl || sop.youtubeId);
+            sop.youtubeEmbedUrl = normalizedEmbed || '';
+            this.activeSopModal = sop;
+            this.sopYoutubeInput = '';
+            this.sopElapsedSeconds = 0;
+            this.sopIsPlaying = true;
+            this.sopLastFrameTs = null;
+            setTimeout(() => this.startSopCanvasPlayer(), 40);
+          },
+
+          closeSopViewer() {
+            this.stopSopCanvasPlayer();
+            this.activeSopModal = null;
+          },
+
+          toggleSopPlayerMode() {
+            if (this.sopPlayerMode === 'canvas') {
+              if (!this.activeSopModal?.youtubeEmbedUrl) {
+                if (this.sopYoutubeInput.trim()) {
+                  this.updateSopYoutubeUrl();
+                } else {
+                  this.showToast(
+                    'Chưa có link YouTube',
+                    'Vui lòng dán link YouTube thật vào ô bên cạnh rồi bấm "Phát video".',
+                    'warning'
+                  );
+                }
+                return;
+              }
+              this.stopSopCanvasPlayer();
+              this.sopPlayerMode = 'youtube';
+              this.showToast(
+                'Đã chuyển sang Trình phát YouTube',
+                'Đang mở khung nhúng https://www.youtube.com/embed/ cho bản web thật.',
+                'success'
+              );
+            } else {
+              this.sopPlayerMode = 'canvas';
+              this.sopIsPlaying = true;
+              this.sopLastFrameTs = null;
+              setTimeout(() => this.startSopCanvasPlayer(), 40);
+              this.showToast(
+                'Đã chuyển về Bài giảng Hoạt họa Nội bộ',
+                'Trình phát HTML5 Canvas đang chạy mượt mà 100% nội bộ.',
+                'success'
+              );
+            }
+          },
+
+          toggleSopCanvasPlay() {
+            if (this.sopIsPlaying) {
+              this.sopIsPlaying = false;
+              this.renderSopCanvasFrame();
+            } else {
+              if (this.sopElapsedSeconds >= this.sopTotalDuration) {
+                this.sopElapsedSeconds = 0;
+              }
+              this.sopIsPlaying = true;
+              this.sopLastFrameTs = null;
+              this.startSopCanvasPlayer();
+            }
+          },
+
+          restartSopCanvas() {
+            this.sopElapsedSeconds = 0;
+            this.sopIsPlaying = true;
+            this.sopLastFrameTs = null;
+            this.startSopCanvasPlayer();
+          },
+
+          seekSopCanvas(event) {
+            const bar = event.currentTarget;
+            if (!bar) return;
+            const rect = bar.getBoundingClientRect();
+            const ratio = Math.max(0, Math.min(1, (event.clientX - rect.left) / rect.width));
+            this.sopElapsedSeconds = ratio * this.sopTotalDuration;
+            this.sopLastFrameTs = null;
+            this.renderSopCanvasFrame();
+          },
+
+          startSopCanvasPlayer() {
+            if (this.sopAnimFrameId) {
+              cancelAnimationFrame(this.sopAnimFrameId);
+              this.sopAnimFrameId = null;
+            }
+            const stepLoop = (timestamp) => {
+              if (!this.activeSopModal || this.sopPlayerMode !== 'canvas') {
+                this.sopAnimFrameId = null;
+                return;
+              }
+              if (this.sopIsPlaying) {
+                if (this.sopLastFrameTs !== null) {
+                  const deltaSec = (timestamp - this.sopLastFrameTs) / 1000;
+                  this.sopElapsedSeconds = Math.min(this.sopTotalDuration, this.sopElapsedSeconds + deltaSec);
+                  if (this.sopElapsedSeconds >= this.sopTotalDuration) {
+                    this.sopIsPlaying = false;
+                  }
+                }
+                this.sopLastFrameTs = timestamp;
+              } else {
+                this.sopLastFrameTs = null;
+              }
+
+              this.renderSopCanvasFrame();
+              if (this.sopIsPlaying) {
+                this.sopAnimFrameId = requestAnimationFrame(stepLoop);
+              } else {
+                this.sopAnimFrameId = null;
+              }
+            };
+            this.sopAnimFrameId = requestAnimationFrame(stepLoop);
+          },
+
+          stopSopCanvasPlayer() {
+            this.sopIsPlaying = false;
+            this.sopLastFrameTs = null;
+            if (this.sopAnimFrameId) {
+              cancelAnimationFrame(this.sopAnimFrameId);
+              this.sopAnimFrameId = null;
+            }
+          },
+
+          drawRoundedRect(ctx, x, y, w, h, r) {
+            const radius = Math.min(r, w / 2, h / 2);
+            ctx.beginPath();
+            ctx.moveTo(x + radius, y);
+            ctx.lineTo(x + w - radius, y);
+            ctx.quadraticCurveTo(x + w, y, x + w, y + radius);
+            ctx.lineTo(x + w, y + h - radius);
+            ctx.quadraticCurveTo(x + w, y + h, x + w - radius, y + h);
+            ctx.lineTo(x + radius, y + h);
+            ctx.quadraticCurveTo(x, y + h, x, y + h - radius);
+            ctx.lineTo(x, y + radius);
+            ctx.quadraticCurveTo(x, y, x + radius, y);
+            ctx.closePath();
+          },
+
+          wrapCanvasText(ctx, text, x, y, maxWidth, lineHeight, maxLines = 2) {
+            const words = (text || '').split(' ');
+            let line = '';
+            let lineCount = 0;
+            for (let n = 0; n < words.length; n++) {
+              const testLine = line + words[n] + ' ';
+              const metrics = ctx.measureText(testLine);
+              if (metrics.width > maxWidth && n > 0) {
+                ctx.fillText(line.trim(), x, y + lineCount * lineHeight);
+                line = words[n] + ' ';
+                lineCount++;
+                if (lineCount >= maxLines) return;
+              } else {
+                line = testLine;
+              }
+            }
+            if (lineCount < maxLines && line.trim()) {
+              ctx.fillText(line.trim(), x, y + lineCount * lineHeight);
+            }
+          },
+
+          renderSopCanvasFrame() {
+            const canvas = document.getElementById('sopLectureCanvas');
+            if (!canvas || !this.activeSopModal) return;
+            const ctx = canvas.getContext('2d');
+            if (!ctx) return;
+
+            const W = canvas.width;
+            const H = canvas.height;
+            const t = this.sopElapsedSeconds;
+            const sop = this.activeSopModal;
+            const steps = sop.steps || [];
+            const stepIdx = this.currentSopStepIndex;
+            const currentStepText = steps[stepIdx] || sop.summary;
+
+            // 1. Nền gradient hiện đại PetCare360 Academy
+            const bgGrad = ctx.createLinearGradient(0, 0, W, H);
+            bgGrad.addColorStop(0, '#0F172A');
+            bgGrad.addColorStop(0.55, '#1E293B');
+            bgGrad.addColorStop(1, '#0F172A');
+            ctx.fillStyle = bgGrad;
+            ctx.fillRect(0, 0, W, H);
+
+            // Lưới trang trí nhẹ & hạt chuyển động nền
+            ctx.strokeStyle = 'rgba(148, 163, 184, 0.06)';
+            ctx.lineWidth = 1;
+            for (let gx = 40; gx < W; gx += 48) {
+              ctx.beginPath();
+              ctx.moveTo(gx, 0);
+              ctx.lineTo(gx, H);
+              ctx.stroke();
+            }
+            for (let i = 0; i < 10; i++) {
+              const px = ((i * 113 + t * 24) % (W - 80)) + 40;
+              const py = 110 + Math.sin(t * 1.4 + i) * 140 + 140;
+              ctx.fillStyle = i % 2 === 0 ? 'rgba(249, 115, 22, 0.14)' : 'rgba(56, 189, 248, 0.12)';
+              ctx.beginPath();
+              ctx.arc(px, py, 6 + (i % 4) * 3, 0, Math.PI * 2);
+              ctx.fill();
+            }
+
+            // 2. Thanh tiêu đề trên cùng
+            ctx.fillStyle = 'rgba(15, 23, 42, 0.85)';
+            ctx.fillRect(0, 0, W, 64);
+            ctx.strokeStyle = 'rgba(255, 255, 255, 0.08)';
+            ctx.beginPath();
+            ctx.moveTo(0, 64);
+            ctx.lineTo(W, 64);
+            ctx.stroke();
+
+            // Badge thương hiệu
+            this.drawRoundedRect(ctx, 28, 16, 178, 32, 10);
+            ctx.fillStyle = '#F97316';
+            ctx.fill();
+            ctx.fillStyle = '#FFFFFF';
+            ctx.font = 'bold 13px Inter, sans-serif';
+            ctx.textAlign = 'left';
+            ctx.fillText('PETCARE360 E-LEARNING', 40, 37);
+
+            // Tên học phần SOP
+            ctx.fillStyle = '#F8FAFC';
+            ctx.font = 'bold 16px Inter, sans-serif';
+            ctx.fillText(sop.title, 222, 37);
+
+            // Badge tiến độ bước
+            this.drawRoundedRect(ctx, W - 148, 16, 120, 32, 10);
+            ctx.fillStyle = 'rgba(249, 115, 22, 0.18)';
+            ctx.fill();
+            ctx.strokeStyle = 'rgba(251, 146, 60, 0.5)';
+            ctx.stroke();
+            ctx.fillStyle = '#FDBA74';
+            ctx.font = 'bold 13px Inter, sans-serif';
+            ctx.textAlign = 'center';
+            ctx.fillText(`BƯỚC ${stepIdx + 1} / ${steps.length}`, W - 88, 37);
+
+            // 3. Khung sân khấu minh họa hoạt họa trung tâm
+            const stageX = 44;
+            const stageY = 86;
+            const stageW = W - 88;
+            const stageH = 310;
+            this.drawRoundedRect(ctx, stageX, stageY, stageW, stageH, 22);
+            ctx.fillStyle = 'rgba(30, 41, 59, 0.72)';
+            ctx.fill();
+            ctx.strokeStyle = 'rgba(255, 255, 255, 0.1)';
+            ctx.lineWidth = 1.5;
+            ctx.stroke();
+
+            // Vẽ nhân vật & hoạt cảnh minh họa riêng cho từng SOP
+            const cx = 270;
+            const cy = 248 + Math.sin(t * 3.2) * 5;
+
+            if (sop.id === 'sop-1') {
+              // SOP 01: Spa & Grooming (Bàn spa, thú cưng, bong bóng xà phòng, luồng sấy / kéo tỉa)
+              this.drawRoundedRect(ctx, 155, 315, 230, 18, 9);
+              ctx.fillStyle = '#475569';
+              ctx.fill();
+
+              // Thân & đầu thú cưng đáng yêu
+              ctx.fillStyle = '#FDE68A';
+              ctx.beginPath();
+              ctx.arc(cx, cy + 28, 44, 0, Math.PI * 2);
+              ctx.fill();
+              ctx.beginPath();
+              ctx.arc(cx, cy - 24, 34, 0, Math.PI * 2);
+              ctx.fill();
+              // Tai cụp
+              ctx.fillStyle = '#D97706';
+              ctx.beginPath();
+              ctx.ellipse(cx - 32, cy - 22, 11, 22, 0.25, 0, Math.PI * 2);
+              ctx.ellipse(cx + 32, cy - 22, 11, 22, -0.25, 0, Math.PI * 2);
+              ctx.fill();
+              // Mắt & mũi
+              ctx.fillStyle = '#0F172A';
+              ctx.beginPath();
+              ctx.arc(cx - 11, cy - 27, 4, 0, Math.PI * 2);
+              ctx.arc(cx + 11, cy - 27, 4, 0, Math.PI * 2);
+              ctx.arc(cx, cy - 17, 5, 0, Math.PI * 2);
+              ctx.fill();
+
+              // Hiệu ứng chuyển động theo bước
+              for (let b = 0; b < 8; b++) {
+                const bx = cx - 75 + b * 22 + Math.sin(t * 2 + b) * 8;
+                const by = cy - 65 - ((t * 35 + b * 19) % 75);
+                ctx.strokeStyle = stepIdx >= 3 ? '#FDBA74' : '#38BDF8';
+                ctx.lineWidth = 2;
+                ctx.beginPath();
+                ctx.arc(bx, by, 7 + (b % 3) * 3, 0, Math.PI * 2);
+                ctx.stroke();
+              }
+            } else if (sop.id === 'sop-2') {
+              // SOP 02: Pet Hotel 40 Phòng (Lưới phòng VIP, khử khuẩn, bát ăn, sóng camera Zalo)
+              for (let row = 0; row < 2; row++) {
+                for (let col = 0; col < 4; col++) {
+                  const rx = 135 + col * 68;
+                  const ry = 148 + row * 72;
+                  const isActiveRoom = (row * 4 + col) === (Math.floor(t * 2) % 8);
+                  this.drawRoundedRect(ctx, rx, ry, 58, 58, 12);
+                  ctx.fillStyle = isActiveRoom ? 'rgba(249, 115, 22, 0.35)' : 'rgba(15, 23, 42, 0.75)';
+                  ctx.fill();
+                  ctx.strokeStyle = isActiveRoom ? '#F97316' : 'rgba(148, 163, 184, 0.25)';
+                  ctx.stroke();
+                  ctx.fillStyle = isActiveRoom ? '#FFFFFF' : '#94A3B8';
+                  ctx.font = 'bold 12px Inter, sans-serif';
+                  ctx.textAlign = 'center';
+                  ctx.fillText(`P.${(row * 4 + col + 1) * 5}`, rx + 29, ry + 34);
+                }
+              }
+              // Nhãn tổng 40 phòng
+              this.drawRoundedRect(ctx, 165, 305, 210, 32, 16);
+              ctx.fillStyle = 'rgba(16, 185, 129, 0.2)';
+              ctx.fill();
+              ctx.fillStyle = '#34D399';
+              ctx.font = 'bold 13px Inter, sans-serif';
+              ctx.textAlign = 'center';
+              ctx.fillText('40 PHÒNG KHỬ KHUẨN CHUẨN', 270, 326);
+            } else if (sop.id === 'sop-3') {
+              // SOP 03: Giao nhận PetShip 3 bước (Xe PetShip di chuyển mượt trên tuyến đường)
+              ctx.strokeStyle = 'rgba(148, 163, 184, 0.35)';
+              ctx.lineWidth = 4;
+              ctx.beginPath();
+              ctx.moveTo(115, 305);
+              ctx.lineTo(425, 305);
+              ctx.stroke();
+
+              const progress = (t % 8) / 8;
+              const vanX = 135 + progress * 210;
+              this.drawRoundedRect(ctx, vanX, 232, 110, 56, 14);
+              ctx.fillStyle = '#F97316';
+              ctx.fill();
+              this.drawRoundedRect(ctx, vanX + 74, 244, 28, 22, 6);
+              ctx.fillStyle = '#BAE6FD';
+              ctx.fill();
+              ctx.fillStyle = '#FFFFFF';
+              ctx.font = 'bold 12px Inter, sans-serif';
+              ctx.textAlign = 'left';
+              ctx.fillText('PetShip', vanX + 14, 266);
+
+              // Bánh xe
+              ctx.fillStyle = '#0F172A';
+              ctx.beginPath();
+              ctx.arc(vanX + 26, 292, 12, 0, Math.PI * 2);
+              ctx.arc(vanX + 86, 292, 12, 0, Math.PI * 2);
+              ctx.fill();
+
+              // 3 mốc hành trình
+              ['1. Đón bé', '2. Lồng 2 chốt', '3. Bàn giao'].forEach((label, idx) => {
+                const mx = 135 + idx * 135;
+                ctx.fillStyle = idx <= stepIdx ? '#34D399' : '#64748B';
+                ctx.beginPath();
+                ctx.arc(mx, 305, 7, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.font = 'bold 11px Inter, sans-serif';
+                ctx.textAlign = 'center';
+                ctx.fillText(label, mx, 330);
+              });
+            } else {
+              // SOP 04: Trấn an thú cưng nhát nước / hung dữ (Vòng sóng bình tĩnh & thanh giảm stress)
+              for (let r = 1; r <= 3; r++) {
+                const radius = 38 + r * 24 + Math.sin(t * 3 - r) * 6;
+                ctx.strokeStyle = `rgba(52, 211, 153, ${0.42 - r * 0.1})`;
+                ctx.lineWidth = 2.5;
+                ctx.beginPath();
+                ctx.arc(cx, cy - 8, radius, 0, Math.PI * 2);
+                ctx.stroke();
+              }
+              ctx.fillStyle = '#10B981';
+              ctx.beginPath();
+              ctx.arc(cx, cy - 8, 36, 0, Math.PI * 2);
+              ctx.fill();
+              ctx.fillStyle = '#FFFFFF';
+              ctx.font = 'bold 14px Inter, sans-serif';
+              ctx.textAlign = 'center';
+              ctx.fillText('AN TOÀN', cx, cy - 3);
+
+              // Thanh đo độ bình tĩnh tăng dần
+              this.drawRoundedRect(ctx, 155, 312, 230, 16, 8);
+              ctx.fillStyle = '#0F172A';
+              ctx.fill();
+              const calmRatio = Math.min(1, 0.35 + (stepIdx + 1) * 0.22);
+              this.drawRoundedRect(ctx, 155, 312, 230 * calmRatio, 16, 8);
+              ctx.fillStyle = '#34D399';
+              ctx.fill();
+            }
+
+            // 4. Khung nội dung thuyết minh bước SOP bên phải sân khấu
+            const cardX = 485;
+            const cardY = 115;
+            const cardW = 395;
+            const cardH = 250;
+            this.drawRoundedRect(ctx, cardX, cardY, cardW, cardH, 18);
+            ctx.fillStyle = 'rgba(15, 23, 42, 0.82)';
+            ctx.fill();
+            ctx.strokeStyle = 'rgba(249, 115, 22, 0.45)';
+            ctx.lineWidth = 1.5;
+            ctx.stroke();
+
+            ctx.textAlign = 'left';
+            ctx.fillStyle = '#FB923C';
+            ctx.font = 'bold 13px Inter, sans-serif';
+            ctx.fillText(`QUY TRÌNH THỰC HÀNH • BƯỚC ${stepIdx + 1}`, cardX + 24, cardY + 36);
+
+            ctx.fillStyle = '#F8FAFC';
+            ctx.font = 'bold 17px Inter, sans-serif';
+            this.wrapCanvasText(ctx, currentStepText, cardX + 24, cardY + 72, cardW - 48, 26, 4);
+
+            // Các chấm chỉ báo từng bước ở đáy thẻ
+            steps.forEach((_, idx) => {
+              const dotX = cardX + 24 + idx * 36;
+              const dotY = cardY + cardH - 30;
+              this.drawRoundedRect(ctx, dotX, dotY, idx === stepIdx ? 26 : 16, 7, 4);
+              ctx.fillStyle = idx === stepIdx ? '#F97316' : (idx < stepIdx ? '#10B981' : '#334155');
+              ctx.fill();
+            });
+
+            // 5. Thanh phụ đề chạy tự động phía dưới sân khấu
+            this.drawRoundedRect(ctx, 44, 414, W - 88, 86, 16);
+            ctx.fillStyle = 'rgba(15, 23, 42, 0.92)';
+            ctx.fill();
+            ctx.strokeStyle = 'rgba(255, 255, 255, 0.1)';
+            ctx.stroke();
+
+            ctx.fillStyle = '#FDBA74';
+            ctx.font = 'bold 12px Inter, sans-serif';
+            ctx.textAlign = 'left';
+            ctx.fillText(`PHỤ ĐỀ HƯỚNG DẪN (${this.formatSopTime(t)} / ${this.formatSopTime(this.sopTotalDuration)}):`, 66, 440);
+
+            ctx.fillStyle = '#FFFFFF';
+            ctx.font = '500 15px Inter, sans-serif';
+            this.wrapCanvasText(ctx, currentStepText, 66, 466, W - 132, 22, 2);
+
+            // Overlay nút Play lớn nếu đang Tạm dừng
+            if (!this.sopIsPlaying) {
+              ctx.fillStyle = 'rgba(15, 23, 42, 0.45)';
+              ctx.fillRect(0, 64, W, H - 64);
+              ctx.fillStyle = '#F97316';
+              ctx.beginPath();
+              ctx.arc(W / 2, H / 2 + 12, 38, 0, Math.PI * 2);
+              ctx.fill();
+              ctx.fillStyle = '#FFFFFF';
+              ctx.beginPath();
+              ctx.moveTo(W / 2 - 10, H / 2 - 4);
+              ctx.lineTo(W / 2 - 10, H / 2 + 28);
+              ctx.lineTo(W / 2 + 18, H / 2 + 12);
+              ctx.closePath();
+              ctx.fill();
+            }
+          },
+
+          updateSopYoutubeUrl() {
+            if (!this.activeSopModal) return;
+            const videoId = this.extractYoutubeId(this.sopYoutubeInput);
+            const embedUrl = this.normalizeYoutubeEmbedUrl(this.sopYoutubeInput);
+            if (!videoId || !embedUrl) {
+              this.showToast(
+                'Link YouTube không hợp lệ',
+                'Vui lòng dán đúng định dạng link YouTube (watch?v=..., youtu.be/..., shorts/...).',
+                'error'
+              );
+              return;
+            }
+            this.stopSopCanvasPlayer();
+            this.sopPlayerMode = 'youtube';
+            this.activeSopModal.youtubeId = videoId;
+            this.activeSopModal.youtubeUrl = this.sopYoutubeInput.trim();
+            this.activeSopModal.youtubeEmbedUrl = embedUrl;
+            this.showToast('Đã chuyển sang Trình phát YouTube!', `Đang mở chuẩn nhúng: ${embedUrl}`, 'success');
+          },
+
+          completeSopModule(sopId) {
+            const sop = this.sopModules.find(s => s.id === sopId);
+            if (sop && sop.completedCount < 8) {
+              sop.completedCount += 1;
+            }
+            this.activeSopModal = null;
+            this.showToast('Hoàn thành học phần SOP', 'Tiến độ đào tạo On-Job đã được ghi nhận vào hồ sơ nhân sự.', 'success');
+          },
+
+          clearTrainingForm() {
+            this.trainingForm.time = '';
+            this.trainingForm.location = '';
+            this.trainingForm.topic = '';
+            this.trainingErrors = { time: false, location: false, topic: false };
+            this.showToast(
+              'Đã xóa trắng 3 ô để test!',
+              'Hãy thử bấm "Xác thực 3 yếu tố & Gửi thông báo Training" để kiểm tra cơ chế chặn thiếu thông tin.',
+              'warning'
+            );
+          },
+
+          fillSampleTrainingForm() {
+            this.trainingForm.time = '2026-12-20T09:00';
+            this.trainingForm.location = 'Phòng họp Tầng 2 — 88 Nguyễn Thị Minh Khai, Q.1';
+            this.trainingForm.topic = 'Nâng cao kỹ năng tư vấn bán chéo & Chuẩn hóa quy trình Pet Hotel 40 phòng';
+            this.trainingErrors = { time: false, location: false, topic: false };
+          },
+
+          createTrainingSession() {
+            const { cycle, time, location, topic } = this.trainingForm;
+            const missingTime = !time || !time.trim();
+            const missingLocation = !location || !location.trim();
+            const missingTopic = !topic || !topic.trim();
+
+            this.trainingErrors = {
+              time: missingTime,
+              location: missingLocation,
+              topic: missingTopic
+            };
+
+            const missingList = [];
+            if (missingTime) missingList.push('Time');
+            if (missingLocation) missingList.push('Location');
+            if (missingTopic) missingList.push('Topic');
+
+            if (missingList.length > 0) {
+              this.showToast(
+                'Chặn gửi: Thiếu yếu tố bắt buộc!',
+                `Vui lòng nhập đầy đủ: ${missingList.join(', ')} trước khi gửi thông báo!`,
+                'error'
+              );
+              return;
+            }
+
+            const timeFormatted = new Date(time).toLocaleString('vi-VN', {
+              hour: '2-digit',
+              minute: '2-digit',
+              day: '2-digit',
+              month: '2-digit',
+              year: 'numeric'
+            });
+
+            const announcementText =
+              `[THÔNG BÁO ĐÀO TẠO TẬP TRUNG - PETCARE360]\\n` +
+              `- Chu kỳ: ${cycle}\\n` +
+              `- Time (Thời gian): ${timeFormatted}\\n` +
+              `- Location (Địa điểm): ${location.trim()}\\n` +
+              `- Topic (Chủ đề): ${topic.trim()}\\n` +
+              `Đề nghị toàn thể 8 nhân sự PetCare360 sắp xếp ca và có mặt đầy đủ!`;
+
+            this.trainingSessions.unshift({
+              id: Date.now(),
+              cycle,
+              timeFormatted,
+              location: location.trim(),
+              topic: topic.trim(),
+              announcementText
+            });
+
+            this.showToast(
+              'Đã phát hành lịch Training!',
+              'Đã kiểm tra đủ 3 yếu tố Time - Location - Topic và gửi thông báo tự động cho 8 nhân sự.',
+              'success'
+            );
+          },
+
+          // =================================================================
+          // FUNCTION 5: MS. ROSY GỢI Ý TEAMBUILDING THỰC TẾ
+          // =================================================================
+          async askRosyForTeambuilding() {
+            if (this.isGeneratingTeambuilding) return;
+            this.isGeneratingTeambuilding = true;
+
+            try {
+              if (this.apiKey.trim()) {
+                const schema = {
+                  type: 'ARRAY',
+                  items: {
+                    type: 'OBJECT',
+                    properties: {
+                      title: {
+                        type: 'STRING',
+                        description: 'Tên hoạt động gắn kết viết 100% bằng tiếng Việt có dấu đầy đủ, chuẩn chính tả (ví dụ: Bữa Tối Gắn Kết & Chia Sẻ Kinh Nghiệm Chăm Sóc Thú Cưng).'
+                      },
+                      description: {
+                        type: 'STRING',
+                        description: 'Mô tả chi tiết hoạt động thực tế viết 100% bằng tiếng Việt có dấu đầy đủ, chuẩn chính tả, tuyệt đối không viết không dấu.'
+                      },
+                      budget: {
+                        type: 'STRING',
+                        description: 'Ngân sách dự kiến viết bằng tiếng Việt có dấu đầy đủ (ví dụ: 2.500.000đ / 8 người).'
+                      }
+                    },
+                    required: ['title', 'description', 'budget']
+                  }
+                };
+
+                const systemPrompt = `${this.getPetCareSystemContext()}
+Hãy gợi ý 2 hoạt động teambuilding / gắn kết tinh thần thực tế, ấm cúng, chi phí tiết kiệm cho team 8 nhân sự làm dịch vụ thú cưng tại Quận 1 (tránh các trò chơi vận động ồn ào, nhàm chán, hình thức).
+YÊU CẦU CHÍNH TẢ BẮT BUỘC: Toàn bộ dữ liệu JSON trả về (title, description, budget) BẮT BUỘC phải viết 100% bằng tiếng Việt CÓ DẤU ĐẦY ĐỦ, chuẩn chính tả (ví dụ: "Bữa Tối Gắn Kết Đội Ngũ PetCare360", "Ngân sách dự kiến: 2.500.000đ / 8 người"). Tuyệt đối KHÔNG viết tiếng Việt không dấu. Trình bày bằng Plain Text tiếng Việt, không dùng **, ###, $, $$, \\\\times.`;
+
+                const rawJson = await this.callGeminiGenerate({
+                  systemPrompt,
+                  userPrompt: 'Gợi ý 2 hoạt động gắn kết thực tế cho 8 nhân sự PetCare360 bằng tiếng Việt có dấu đầy đủ, chuẩn chính tả 100%.',
+                  jsonSchema: schema
+                });
+
+                const cleanedJson = rawJson.replace(/^```json\\s*/i, '').replace(/```\\s*$/i, '').trim();
+                const parsed = JSON.parse(cleanedJson);
+                if (Array.isArray(parsed) && parsed.length > 0) {
+                  this.teambuildingSuggestions = parsed.map(item => ({
+                    title: this.sanitizePlainText(item.title),
+                    description: this.sanitizePlainText(item.description),
+                    budget: this.sanitizePlainText(item.budget)
+                  }));
+                }
+              } else {
+                await new Promise(r => setTimeout(r, 600));
+                this.teambuildingSuggestions = [
+                  {
+                    title: 'Bữa Tối Ẩm Thực Quận 1 & Chia Sẻ Câu Chuyện Khách Hàng Thú Vị',
+                    description: 'Liên hoan lẩu/nướng ấm cúng gần 88 Nguyễn Thị Minh Khai, mỗi thành viên chia sẻ 1 kỷ niệm đáng nhớ khi chăm sóc các bé tại Spa/Hotel để nhận quà bốc thăm may mắn.',
+                    budget: '2.400.000đ / 8 người'
+                  },
+                  {
+                    title: 'Chuyến Đi Cà Phê Sân Vườn Thú Cưng Cuối Tuần (Theo Nhóm Ca)',
+                    description: 'Chia 2 nhóm luân phiên buổi sáng cuối tuần trải nghiệm quán cà phê thú cưng nổi tiếng tại Sài Gòn để vừa thư giãn vừa học hỏi mô hình chăm sóc khách hàng.',
+                    budget: '1.500.000đ / 8 người'
+                  }
+                ];
+              }
+
+              this.showToast('Ms. Rosy đã gợi ý xong!', 'Bạn có thể chọn ý tưởng phù hợp để đưa vào kế hoạch.', 'success');
+            } catch (err) {
+              this.showToast('Lỗi gợi ý Teambuilding', err.message, 'error');
+            } finally {
+              this.isGeneratingTeambuilding = false;
+            }
+          },
+
+          adoptTeambuildingIdea(idea) {
+            this.teambuildingPlans.unshift({
+              id: Date.now(),
+              date: 'Tháng tới',
+              title: idea.title,
+              description: idea.description,
+              budget: idea.budget
+            });
+            this.showToast('Đã thêm vào kế hoạch!', `Đã đưa "${idea.title}" vào lịch hoạt động đội ngũ.`, 'success');
+          },
+
+          // =================================================================
+          // FUNCTION 6: CHẤM CÔNG TRỰC TUYẾN 1 CHẠM (ĐỒNG BỘ F3)
+          // =================================================================
+          handleAttendanceAction(type) {
+            const emp = this.employees.find(e => e.id === Number(this.selectedAttendanceEmpId));
+            if (!emp) return;
+
+            const now = new Date();
+            const timeStr = now.toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+            let status = 'Đúng giờ';
+
+            if (type === 'checkin') {
+              if (this.attendanceDemoMode === 'late') {
+                status = 'Đi trễ';
+              } else if (this.attendanceDemoMode === 'ontime') {
+                status = 'Đúng giờ';
+              } else {
+                const hour = now.getHours();
+                const minute = now.getMinutes();
+                if (this.selectedAttendanceShift.startsWith('Sáng') && (hour > 8 || (hour === 8 && minute > 5))) {
+                  status = 'Đi trễ';
+                } else if (this.selectedAttendanceShift.startsWith('Chiều') && (hour > 13 || (hour === 13 && minute > 5))) {
+                  status = 'Đi trễ';
+                } else if (this.selectedAttendanceShift.startsWith('Tối') && (hour > 18 || (hour === 18 && minute > 5))) {
+                  status = 'Đi trễ';
+                }
+              }
+
+              // Nếu hôm nay chưa check-in thì cộng +1 ngày công sang Function 3
+              if (!emp.checkedInToday) {
+                emp.checkedInToday = true;
+                emp.workDays = Number(emp.workDays || 0) + 1;
+              }
+            } else {
+              status = 'Hoàn thành ca';
+            }
+
+            this.attendanceLogs.unshift({
+              id: Date.now(),
+              empName: emp.name,
+              type,
+              shift: this.selectedAttendanceShift,
+              timestamp: `${timeStr} - Hôm nay`,
+              status
+            });
+
+            this.saveHrState();
+
+            if (type === 'checkin') {
+              this.showToast(
+                `Check-in thành công (${status})`,
+                `${emp.name} đã vào ${this.selectedAttendanceShift}. Tổng công tháng tự động cập nhật thành ${emp.workDays} ngày ở F3.`,
+                status === 'Đi trễ' ? 'warning' : 'success'
+              );
+            } else {
+              this.showToast(
+                'Check-out tan ca thành công!',
+                `Ghi nhận giờ tan ca của ${emp.name} lúc ${timeStr}.`,
+                'success'
+              );
+            }
+          }
         }
     };
 }
